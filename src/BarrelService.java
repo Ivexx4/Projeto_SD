@@ -8,6 +8,7 @@ public interface BarrelService extends Remote {
     List<SearchResult> search(String[] terms) throws RemoteException;
     List<String> getIncomingLinks(String url) throws RemoteException;
     int getIndexSize() throws RemoteException;
+    @SuppressWarnings("unused")
     String getBarrelStats() throws RemoteException;
     /** Verificação de vida usada pela Gateway. */
     boolean ping() throws RemoteException;

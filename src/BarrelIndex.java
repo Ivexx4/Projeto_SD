@@ -15,6 +15,7 @@ public class BarrelIndex {
     private final Map<String, Set<String>> incoming = new HashMap<>();      // URL -> URLs que apontam para ele
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
 
+    @SuppressWarnings("unused")
     public void addPage(String url, String title, String citation,
                         Collection<String> words, Collection<String> links) {
         lock.writeLock().lock();
@@ -26,13 +27,13 @@ public class BarrelIndex {
                 String n = w.toLowerCase().trim();
                 if (n.isEmpty()) continue;
                 ws.add(n);
-                invertedIndex.computeIfAbsent(n, k -> new HashSet<>()).add(url);
+                invertedIndex.computeIfAbsent(n, _ -> new HashSet<>()).add(url);
             }
             pageWords.put(url, ws);
             Set<String> out = new HashSet<>(links);
             out.remove(url);
             outLinks.put(url, out);
-            for (String target : out) incoming.computeIfAbsent(target, k -> new HashSet<>()).add(url);
+            for (String target : out) incoming.computeIfAbsent(target, _ -> new HashSet<>()).add(url);
         } finally {
             lock.writeLock().unlock();
         }
@@ -71,7 +72,7 @@ public class BarrelIndex {
             }
             for (String url : hits) {
                 String[] meta = pages.get(url);
-                int n = incoming.getOrDefault(url, Collections.<String>emptySet()).size();
+                int n = incoming.getOrDefault(url, Collections.emptySet()).size();
                 res.add(new SearchResult(meta[0], url, meta[1], n));
             }
             res.sort(Comparator.comparingInt(SearchResult::getIncomingLinks).reversed()
@@ -85,7 +86,7 @@ public class BarrelIndex {
     public List<String> incomingLinks(String url) {
         lock.readLock().lock();
         try {
-            List<String> l = new ArrayList<>(incoming.getOrDefault(url, Collections.<String>emptySet()));
+            List<String> l = new ArrayList<>(incoming.getOrDefault(url, Collections.emptySet()));
             Collections.sort(l);
             return l;
         } finally {

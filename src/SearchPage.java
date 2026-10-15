@@ -1,9 +1,11 @@
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
 /** Uma página (até 10 resultados) de uma pesquisa. */
 public class SearchPage implements Serializable {
+    @Serial
     private static final long serialVersionUID = 1L;
 
     private final ArrayList<SearchResult> results;

@@ -1,7 +1,9 @@
+import java.io.Serial;
 import java.io.Serializable;
 
 /** Resultado de pesquisa devolvido pelos Barrels (e reenviado pela Gateway ao cliente). */
 public class SearchResult implements Serializable {
+    @Serial
     private static final long serialVersionUID = 1L;
 
     private final String title;
@@ -9,6 +11,7 @@ public class SearchResult implements Serializable {
     private final String citation;
     private final int incomingLinks; // nº de páginas que apontam para este URL (critério de relevância)
 
+    @SuppressWarnings("unused")
     public SearchResult(String title, String url, String citation) {
         this(title, url, citation, 0);
     }
