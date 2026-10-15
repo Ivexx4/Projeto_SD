@@ -1,3 +1,4 @@
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -6,6 +7,7 @@ import java.util.TreeMap;
 
 /** Estado do sistema: top 10 pesquisas, Barrels ativos (tamanho do índice) e tempo médio por Barrel. */
 public class SystemStats implements Serializable {
+    @Serial
     private static final long serialVersionUID = 1L;
 
     private final LinkedHashMap<String, Integer> topQueries;     // pesquisa -> nº de vezes (ordem decrescente)
@@ -18,14 +20,16 @@ public class SystemStats implements Serializable {
         this.avgResponseDeciseconds = new TreeMap<>(avg);
     }
 
+    @SuppressWarnings("unused")
     public Map<String, Integer> getTopQueries() { return topQueries; }
+    @SuppressWarnings("unused")
     public Map<String, Integer> getBarrelIndexSizes() { return barrelIndexSizes; }
+    @SuppressWarnings("unused")
     public Map<String, Double> getAvgResponseDeciseconds() { return avgResponseDeciseconds; }
 
     @Override
     public boolean equals(Object o) {
-        if (!(o instanceof SystemStats)) return false;
-        SystemStats s = (SystemStats) o;
+        if (!(o instanceof SystemStats s)) return false;
         return topQueries.equals(s.topQueries)
                 && barrelIndexSizes.equals(s.barrelIndexSizes)
                 && avgResponseDeciseconds.equals(s.avgResponseDeciseconds);
