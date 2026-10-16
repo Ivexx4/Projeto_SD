@@ -50,16 +50,9 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     /**
      * Entrada na cache LRU de pesquisas, contendo a lista completa de resultados e o timestamp de expiração.
      */
-    private static final class CacheEntry {
-        final List<SearchResult> results;
-        final long expires;
+    private record CacheEntry(List<SearchResult> results, long expires) {}
 
-        CacheEntry(List<SearchResult> r, long e) {
-            results = r;
-            expires = e;
-        }
-    }
-
+    @SuppressWarnings("FieldCanBeLocal")
     private static Registry registryRef; // referência forte ao registry criado localmente
 
     private final Registry registry;
@@ -68,7 +61,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     private final Map<String, long[]> timing = new ConcurrentHashMap<>(); // barrel -> {nº pedidos, soma ms}
     private final Map<String, Integer> queryCounts = new ConcurrentHashMap<>();
     private final Map<String, CacheEntry> cache = Collections.synchronizedMap(
-            new LinkedHashMap<String, CacheEntry>(16, 0.75f, true) {
+            new LinkedHashMap<>(16, 0.75f, true) {
                 @Override protected boolean removeEldestEntry(Map.Entry<String, CacheEntry> e) {
                     return size() > CACHE_MAX;
                 }
@@ -104,7 +97,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     @Override
     public SearchPage search(String query, int page) throws RemoteException {
         String[] terms = normalize(query);
-        if (terms.length == 0) return new SearchPage(new ArrayList<SearchResult>(), 0, PAGE_SIZE, 0);
+        if (terms.length == 0) return new SearchPage(new ArrayList<>(), 0, PAGE_SIZE, 0);
         if (page < 0) page = 0;
         String key = String.join(" ", terms);
 
@@ -115,7 +108,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
 
         List<SearchResult> all = null;
         CacheEntry ce = cache.get(key);
-        if (ce != null && ce.expires > System.currentTimeMillis()) all = ce.results;
+        if (ce != null && ce.expires() > System.currentTimeMillis()) all = ce.results();
 
         if (all == null) {
             all = withFailover(b -> b.search(terms), true);
@@ -198,7 +191,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
      * @param ms Duração da resposta em milissegundos
      */
     private void recordTime(String barrel, long ms) {
-        long[] t = timing.computeIfAbsent(barrel, k -> new long[2]);
+        long[] t = timing.computeIfAbsent(barrel, _ -> new long[2]);
         synchronized (t) { t[0]++; t[1] += ms; }
         scheduleNotify();
     }
@@ -399,6 +392,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
      *
      * @param args Argumentos da linha de comandos: [portoRegistry] (predefinição: 1099)
      */
+    @SuppressWarnings("CallToPrintStackTrace")
     public static void main(String[] args) {
         int port = args.length > 0 ? Integer.parseInt(args[0]) : 1099;
         try {
