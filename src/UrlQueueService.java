@@ -7,6 +7,7 @@ import java.util.List;
  * Os Downloaders utilizam esta interface remota para retirar URLs pendentes de visita
  * e para submeter novos URLs descobertos durante a análise das páginas descarregadas.
  */
+@SuppressWarnings("unused")
 public interface UrlQueueService extends Remote {
 
     /**
