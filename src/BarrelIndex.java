@@ -15,6 +15,22 @@ public class BarrelIndex {
     private final Map<String, Set<String>> incoming = new HashMap<>();      // URL -> URLs que apontam para ele
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
 
+    /**
+     * Cria uma nova instância de {@code BarrelIndex} com estruturas de indexação vazias.
+     */
+    public BarrelIndex() {
+    }
+
+    /**
+     * Adiciona ou atualiza uma página no índice invertido e mapas de ligações.
+     * Esta operação é idempotente e segura para chamadas concorrentes.
+     *
+     * @param url URL canónico da página
+     * @param title Título da página
+     * @param citation Citação ou resumo da página
+     * @param words Coleção de palavras encontradas no texto da página
+     * @param links Coleção de URLs de destino encontrados nas hiperligações da página
+     */
     @SuppressWarnings("unused")
     public void addPage(String url, String title, String citation,
                         Collection<String> words, Collection<String> links) {
@@ -39,6 +55,12 @@ public class BarrelIndex {
         }
     }
 
+    /**
+     * Remove os dados anteriores de um URL dos índices, mantendo a consistência dos mapas.
+     * Deve ser invocado apenas com o write lock adquirido.
+     *
+     * @param url URL a remover
+     */
     private void removeLocked(String url) {
         if (!pages.containsKey(url)) return;
         pages.remove(url);
@@ -58,6 +80,14 @@ public class BarrelIndex {
         }
     }
 
+    /**
+     * Pesquisa páginas que contenham simultaneamente todos os termos especificados.
+     * Os resultados são ordenados por ordem decrescente de número de ligações recebidas
+     * e, em caso de empate, alfabeticamente por URL.
+     *
+     * @param terms Termos da pesquisa
+     * @return Lista de resultados de pesquisa correspondentes
+     */
     public List<SearchResult> search(String[] terms) {
         List<SearchResult> res = new ArrayList<>();
         if (terms == null || terms.length == 0) return res;
@@ -83,6 +113,12 @@ public class BarrelIndex {
         }
     }
 
+    /**
+     * Devolve a lista de páginas conhecidas que possuem hiperligações a apontar para o URL indicado.
+     *
+     * @param url URL de destino
+     * @return Lista ordenada alfabeticamente de URLs que apontam para o URL fornecido
+     */
     public List<String> incomingLinks(String url) {
         lock.readLock().lock();
         try {
@@ -94,7 +130,11 @@ public class BarrelIndex {
         }
     }
 
-    /** Nº de páginas indexadas. */
+    /**
+     * Devolve o número total de páginas indexadas no Barrel.
+     *
+     * @return Contagem de páginas indexadas
+     */
     public int size() {
         lock.readLock().lock();
         try { return pages.size(); } finally { lock.readLock().unlock(); }

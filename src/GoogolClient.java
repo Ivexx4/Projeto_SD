@@ -100,8 +100,15 @@ public class GoogolClient {
     private void run() {
         Scanner in = new Scanner(System.in);
         while (true) {
-            System.out.println("\n=== Googol ===\n1) Pesquisar\n2) Indexar URL\n3) Ligações para uma página\n"
-                    + "4) Estatísticas (atuais)\n5) Estatísticas em tempo real\n0) Sair");
+            System.out.println("""
+
+=== Googol ===
+1) Pesquisar
+2) Indexar URL
+3) Ligações para uma página
+4) Estatísticas (atuais)
+5) Estatísticas em tempo real
+0) Sair""");
             System.out.print("> ");
             String opt = in.nextLine().trim();
             switch (opt) {
