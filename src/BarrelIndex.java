@@ -2,15 +2,23 @@ import java.util.*;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
- * Estrutura de dados do índice de um Barrel (thread-safe, em memória).
- * A camada de reliable multicast (elemento 1) deve chamar {@link #addPage} ao entregar cada
- * atualização; addPage é idempotente, por isso reenvios/duplicados não corrompem o índice.
- * TODO (persistência): serializar para ficheiro/BD ao arrancar e após alterações.
+ * Estrutura de dados do índice de um Storage Barrel (thread-safe, em memória).
+ * <p>
+ * Mantém o índice invertido (termo -&gt; URLs), metadados das páginas (título e citação),
+ * bem como os grafos de hiperligações de saída e de entrada (in-links).
+ * A adição de páginas através de {@link #addPage} é idempotente e segura para
+ * invocações concorrentes por parte da camada de multicast e/ou mocks de teste.
+ * </p>
+ * <p>
+ * Inclui ainda métodos auxiliares para povoamento controlado de dados sintéticos
+ * ({@link #populateSampleData(int, String)}) e limpeza integral ({@link #clear()}),
+ * facilitando testes automatizados e isolados das restantes componentes.
+ * </p>
  */
 public class BarrelIndex {
     private final Map<String, Set<String>> invertedIndex = new HashMap<>(); // palavra -> URLs
     private final Map<String, String[]> pages = new HashMap<>();            // URL -> {título, citação}
-    private final Map<String, Set<String>> pageWords = new HashMap<>();     // URL -> palavras (para reindexar)
+    private final Map<String, Set<String>> pageWords = new HashMap<>();     // URL -> palavras (para reindexação)
     private final Map<String, Set<String>> outLinks = new HashMap<>();      // URL -> URLs para onde aponta
     private final Map<String, Set<String>> incoming = new HashMap<>();      // URL -> URLs que apontam para ele
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
@@ -31,25 +39,37 @@ public class BarrelIndex {
      * @param words Coleção de palavras encontradas no texto da página
      * @param links Coleção de URLs de destino encontrados nas hiperligações da página
      */
-    @SuppressWarnings("unused")
     public void addPage(String url, String title, String citation,
                         Collection<String> words, Collection<String> links) {
+        if (url == null || title == null) return;
         lock.writeLock().lock();
         try {
-            removeLocked(url); // idempotência / reindexação
-            pages.put(url, new String[]{title, citation});
+            removeLocked(url); // idempotência / reindexação limpa
+            pages.put(url, new String[]{title, citation != null ? citation : ""});
             Set<String> ws = new HashSet<>();
-            for (String w : words) {
-                String n = w.toLowerCase().trim();
-                if (n.isEmpty()) continue;
-                ws.add(n);
-                invertedIndex.computeIfAbsent(n, _ -> new HashSet<>()).add(url);
+            if (words != null) {
+                for (String w : words) {
+                    if (w == null) continue;
+                    String n = w.toLowerCase().trim();
+                    if (n.isEmpty()) continue;
+                    ws.add(n);
+                    invertedIndex.computeIfAbsent(n, k -> new HashSet<>()).add(url);
+                }
             }
             pageWords.put(url, ws);
-            Set<String> out = new HashSet<>(links);
-            out.remove(url);
+
+            Set<String> out = new HashSet<>();
+            if (links != null) {
+                for (String target : links) {
+                    if (target != null && !target.equals(url)) {
+                        out.add(target);
+                    }
+                }
+            }
             outLinks.put(url, out);
-            for (String target : out) incoming.computeIfAbsent(target, _ -> new HashSet<>()).add(url);
+            for (String target : out) {
+                incoming.computeIfAbsent(target, k -> new HashSet<>()).add(url);
+            }
         } finally {
             lock.writeLock().unlock();
         }
@@ -68,25 +88,31 @@ public class BarrelIndex {
         if (ws != null) {
             for (String w : ws) {
                 Set<String> s = invertedIndex.get(w);
-                if (s != null) { s.remove(url); if (s.isEmpty()) invertedIndex.remove(w); }
+                if (s != null) {
+                    s.remove(url);
+                    if (s.isEmpty()) invertedIndex.remove(w);
+                }
             }
         }
         Set<String> out = outLinks.remove(url);
         if (out != null) {
             for (String t : out) {
                 Set<String> s = incoming.get(t);
-                if (s != null) { s.remove(url); if (s.isEmpty()) incoming.remove(t); }
+                if (s != null) {
+                    s.remove(url);
+                    if (s.isEmpty()) incoming.remove(t);
+                }
             }
         }
     }
 
     /**
-     * Pesquisa páginas que contenham simultaneamente todos os termos especificados.
-     * Os resultados são ordenados por ordem decrescente de número de ligações recebidas
-     * e, em caso de empate, alfabeticamente por URL.
+     * Pesquisa páginas que contenham simultaneamente todos os termos especificados (conjunção).
+     * Os resultados são ordenados por ordem decrescente de número de ligações recebidas (in-links)
+     * e, em caso de empate, alfabeticamente pelo URL.
      *
      * @param terms Termos da pesquisa
-     * @return Lista de resultados de pesquisa correspondentes
+     * @return Lista ordenada de resultados de pesquisa correspondentes
      */
     public List<SearchResult> search(String[] terms) {
         List<SearchResult> res = new ArrayList<>();
@@ -95,15 +121,26 @@ public class BarrelIndex {
         try {
             Set<String> hits = null;
             for (String t : terms) {
-                Set<String> s = invertedIndex.get(t.toLowerCase().trim());
-                if (s == null || s.isEmpty()) return res;
-                if (hits == null) hits = new HashSet<>(s);
-                else { hits.retainAll(s); if (hits.isEmpty()) return res; }
+                if (t == null) continue;
+                String normalized = t.toLowerCase().trim();
+                if (normalized.isEmpty()) continue;
+                Set<String> s = invertedIndex.get(normalized);
+                if (s == null || s.isEmpty()) return Collections.emptyList();
+                if (hits == null) {
+                    hits = new HashSet<>(s);
+                } else {
+                    hits.retainAll(s);
+                    if (hits.isEmpty()) return Collections.emptyList();
+                }
             }
+            if (hits == null || hits.isEmpty()) return Collections.emptyList();
+
             for (String url : hits) {
                 String[] meta = pages.get(url);
+                String title = meta != null ? meta[0] : url;
+                String citation = meta != null ? meta[1] : "";
                 int n = incoming.getOrDefault(url, Collections.emptySet()).size();
-                res.add(new SearchResult(meta[0], url, meta[1], n));
+                res.add(new SearchResult(title, url, citation, n));
             }
             res.sort(Comparator.comparingInt(SearchResult::getIncomingLinks).reversed()
                     .thenComparing(SearchResult::getUrl));
@@ -120,6 +157,7 @@ public class BarrelIndex {
      * @return Lista ordenada alfabeticamente de URLs que apontam para o URL fornecido
      */
     public List<String> incomingLinks(String url) {
+        if (url == null) return Collections.emptyList();
         lock.readLock().lock();
         try {
             List<String> l = new ArrayList<>(incoming.getOrDefault(url, Collections.emptySet()));
@@ -137,6 +175,73 @@ public class BarrelIndex {
      */
     public int size() {
         lock.readLock().lock();
-        try { return pages.size(); } finally { lock.readLock().unlock(); }
+        try {
+            return pages.size();
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    /**
+     * Limpa completamente todas as estruturas internas do índice de forma thread-safe.
+     * Útil para reiniciar o estado em baterias de testes automatizados.
+     */
+    public void clear() {
+        lock.writeLock().lock();
+        try {
+            invertedIndex.clear();
+            pages.clear();
+            pageWords.clear();
+            outLinks.clear();
+            incoming.clear();
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    /**
+     * Povoa o índice com dados sintéticos controlados para validação da paginação (10 em 10),
+     * ordenação decrescente por in-links e testes funcionais sem dependência de Downloaders.
+     * <p>
+     * A estrutura de hiperligações criada assegura que a página 1 recebe {@code (numPages - 1)} in-links,
+     * a página 2 recebe {@code (numPages - 2)} in-links, até à última página com 0 in-links,
+     * gerando uma ordenação de relevância perfeitamente previsível.
+     * </p>
+     *
+     * @param numPages Número total de páginas sintéticas a gerar (deve ser &gt;= 1)
+     * @param commonTerm Termo de pesquisa comum injetado em todas as páginas
+     */
+    public void populateSampleData(int numPages, String commonTerm) {
+        if (numPages <= 0) return;
+        String term = (commonTerm == null || commonTerm.isBlank()) ? "googol" : commonTerm.toLowerCase().trim();
+
+        // 1. Gera lista de URLs canónicos previsíveis
+        List<String> urls = new ArrayList<>(numPages);
+        for (int i = 1; i <= numPages; i++) {
+            urls.add(String.format("https://exemplo.sd/pagina%03d", i));
+        }
+
+        // 2. Indexa páginas onde a página i aponta para todas as páginas anteriores [0 .. i-1].
+        // Consequência: a página 0 recebe in-links de todas as restantes páginas (numPages - 1 in-links),
+        // a página 1 recebe (numPages - 2) in-links, etc.
+        for (int i = 0; i < numPages; i++) {
+            String url = urls.get(i);
+            int pageNum = i + 1;
+            String title = "Página Sintética #" + pageNum;
+            String citation = "Resumo informativo da página " + pageNum + " contendo o termo " + term + ".";
+
+            Set<String> words = new HashSet<>();
+            words.add(term);
+            words.add("termo" + pageNum);
+            words.add("computacao");
+            words.add("sistemas");
+
+            List<String> links = new ArrayList<>();
+            for (int j = 0; j < i; j++) {
+                links.add(urls.get(j));
+            }
+
+            addPage(url, title, citation, words, links);
+        }
     }
 }

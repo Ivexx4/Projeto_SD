@@ -1,0 +1,12 @@
+\chapter{Mapeamento de Failover e Tolerância a Falhas}
+
+\section{Falhas na Camada de Barrels}
+A Gateway garante tolerância a falhas na comunicação com os Barrels através da função \texttt{withFailover}:
+\begin{itemize}
+    \item As chamadas usam \emph{round-robin} sobre os Barrels ativos;
+    \item Se um Barrel lançar \texttt{RemoteException} durante a execução de um pedido, é imediatamente desregistado da lista de Barrels ativos e o pedido é reenviado de forma transparente para o próximo Barrel disponível;
+    \item Caso todos os Barrels conhecidos falhem, a Gateway consulta novamente o RMI Registry antes de retornar qualquer erro ao cliente.
+\end{itemize}
+
+\section{Falhas na Gateway e Persistência}
+A resiliência da Gateway é assegurada pela persistência da fila de URLs em disco. Se a Gateway for reiniciada, o ficheiro \texttt{urls\_queue.dat} é lido no arranque, restaurando os URLs pendentes. Os clientes recriam a ligação à Gateway automaticamente através do mecanismo de \emph{retry} e \emph{backoff} exponencial.

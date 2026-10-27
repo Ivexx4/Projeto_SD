@@ -1,0 +1,16 @@
+\chapter{Cliente RMI}
+
+\section{Interface e Operações}
+O \texttt{GoogolClient} disponibiliza uma interface em linha de comandos interativa que permite aos utilizadores aceder às funcionalidades do motor de pesquisa:
+\begin{itemize}
+    \item \textbf{Pesquisa Paginada:} Introdução de termos e navegação entre páginas de resultados de 10 em 10 (comandos \texttt{[n]}ext e \texttt{[p]}revious);
+    \item \textbf{Consulta de Ligações de Entrada:} Através da opção \texttt{l <número>} num resultado de pesquisa ou inserção direta de URL;
+    \item \textbf{Submissão de URLs:} Validação e adição de novos endereços à fila de indexação;
+    \item \textbf{Estatísticas em Tempo Real:} Subscrição de atualizações assíncronas do sistema.
+\end{itemize}
+
+\section{Tolerância a Falhas e Reconexão Automática}
+Para mitigar falhas temporárias na rede ou o reinício da Gateway, todas as invocações remotas são envolvidas num mecanismo de \emph{retry} com \emph{backoff} exponencial. O cliente efetua até 10 tentativas com esperas progressivas (iniciando em 500~ms até ao máximo de 8000~ms), reobteção transparente do \emph{stub} no Registry e recuperação graciosa sem encerramento da sessão do utilizador.
+
+\section{Gestão de Lifecycle do Callback}
+O \emph{listener} de estatísticas (\texttt{StatsPrinter}) estende \texttt{UnicastRemoteObject}. Para evitar fugas de recursos ou objetos pendentes no RMI runtime, o encerramento da subscrição garante a desexportação do objeto remoto através de \texttt{UnicastRemoteObject.unexportObject(listener, true)} em blocos \texttt{finally} e via \emph{shutdown hook}.

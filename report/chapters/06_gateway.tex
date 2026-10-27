@@ -1,0 +1,15 @@
+\chapter{RPC/RMI Gateway e Fila de URLs}
+
+\section{Desenho e Responsabilidades}
+A \texttt{GatewayServer} é o nó central de coordenação do \googol{}. Não guarda informação sobre o índice de pesquisa, atuando como um intermediário leve (\emph{stateless} quanto ao índice) entre os clientes RMI, a fila de exploração e os \emph{Storage Barrels}.
+
+\section{Fila de URLs Resiliente e Persistência}
+Para prevenir a perda de URLs a indexar em caso de reinício da Gateway, foi implementado um mecanismo de persistência síncrona em disco assente num \emph{append-log}:
+\begin{enumerate}
+    \item \textbf{Adição (\texttt{enqueue} / \texttt{enqueueAll}):} Valida o protocolo (\texttt{http}/\texttt{https}), adiciona o URL ao conjunto de pendentes e escreve a linha \texttt{+ <url>} no ficheiro \texttt{urls\_queue.dat};
+    \item \textbf{Consumo (\texttt{take}):} Retira o próximo URL da fila, regista a remoção com \texttt{- <url>} e incrementa o contador de operações;
+    \item \textbf{Compactação (\emph{Compaction}):} Quando o limiar de 200 operações é atingido ou durante o arranque, a Gateway reescreve o log em disco mantendo estritamente os URLs que se encontram pendentes na fila.
+\end{enumerate}
+
+\section{Gestão de Desempenho e Cache}
+A Gateway reduz a carga nos Barrels através de uma cache sincronizada \emph{Least Recently Used} (LRU) configurada com limite de 200 entradas e tempo de vida (TTL) de 30 segundos. Apenas quando a consulta expira ou não consta na cache é que é feito o reencaminhamento do pedido para os Barrels.

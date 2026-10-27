@@ -1,4 +1,6 @@
+import java.io.*;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.rmi.NotBoundException;
 import java.rmi.RemoteException;
 import java.rmi.registry.LocateRegistry;
@@ -6,12 +8,7 @@ import java.rmi.registry.Registry;
 import java.rmi.server.ExportException;
 import java.rmi.server.UnicastRemoteObject;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -19,24 +16,32 @@ import java.util.concurrent.atomic.AtomicInteger;
  * A Gateway não armazena o índice; atua como coordenadora, balanceadora e monitora:
  *
  * <ul>
- *   <li><b>Descoberta</b>: os Barrels são descobertos no RMI Registry (nomes "BarrelService_*") e validados com ping().</li>
+ *   <li><b>Descoberta</b>: os Barrels são descobertos dinamicamente no RMI Registry (prefixo "BarrelService_*")
+ *       e validados com ping().</li>
  *   <li><b>Balanceamento</b>: distribuição de pedidos em round-robin sobre os Barrels ativos.</li>
- *   <li><b>Failover</b>: se um Barrel lançar RemoteException a meio de um pedido, é retirado da lista e o
- *       mesmo pedido é repetido noutro Barrel; o cliente não nota a falha.</li>
- *   <li><b>Cache</b>: resultados de pesquisas recentes (TTL de 30 s, política LRU).</li>
- *   <li><b>Estatísticas</b>: top 10 pesquisas, Barrels ativos com tamanho do índice e tempo médio por Barrel
- *       (em décimas de segundo). Enviadas por callback ({@link StatsListener}) apenas quando sofrem alterações.</li>
- *   <li><b>Fila de URLs</b>: incorporada aqui ({@link UrlQueueService}); o processo indexUrl() é resiliente a falhas de Barrels.</li>
+ *   <li><b>Failover transparente</b>: se um Barrel falhar (RemoteException, ConnectException) a meio de um pedido,
+ *       é imediatamente desregistado da lista ativa e o pedido é automaticamente reenviado para o Barrel seguinte,
+ *       sem que o cliente perceba a falha. As estatísticas são reagendadas de imediato se o estado mudar.</li>
+ *   <li><b>Cache</b>: resultados de pesquisas recentes mantidos em cache LRU com TTL de 30 segundos.</li>
+ *   <li><b>Estatísticas e Callbacks</b>: cálculo do top 10 pesquisas, Barrels ativos com tamanho do índice e
+ *       tempo médio de resposta por Barrel (em décimas de segundo). Notificação por callback ({@link StatsListener})
+ *       apenas quando há alterações reais. Clientes inalcançáveis são removidos com segurança sem afetar os restantes.</li>
+ *   <li><b>Fila de URLs Resiliente</b>: incorporada aqui ({@link UrlQueueService}), protegida contra concorrência
+ *       e persistida em disco através de append-log/compaction para não perder URLs pendentes em caso de reinício.</li>
  * </ul>
  * <p>
  * Uso: {@code java GatewayServer [portoRegistry]}
+ * </p>
  */
-public class GatewayServer extends UnicastRemoteObject implements GatewayService, UrlQueueService {
+public class GatewayServer extends UnicastRemoteObject implements GatewayService, UrlQueueService, AutoCloseable {
     /** Nome com que o serviço Gateway é registado no RMI Registry. */
     public static final String GATEWAY_NAME = "GatewayService";
+    /** Nome padrão do ficheiro de persistência da fila de URLs. */
+    public static final String DEFAULT_QUEUE_FILE = "urls_queue.dat";
     private static final int PAGE_SIZE = 10;
     private static final long CACHE_TTL_MS = 30_000;
     private static final int CACHE_MAX = 200;
+    private static final int COMPACT_THRESHOLD = 200;
 
     /**
      * Interface funcional interna para encapsular invocações remotas a um {@link BarrelService}.
@@ -66,26 +71,56 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
                     return size() > CACHE_MAX;
                 }
             });
-    private final List<StatsListener> listeners = new CopyOnWriteArrayList<>();
-    private final Queue<String> urlQueue = new ConcurrentLinkedQueue<>();
-    private final Set<String> queued = ConcurrentHashMap.newKeySet();
+    private final CopyOnWriteArrayList<StatsListener> listeners = new CopyOnWriteArrayList<>();
+
+    // --- Estruturas da fila de URLs resiliente com persistência em disco ---
+    private final Object queueLock = new Object();
+    private final Queue<String> urlQueue = new LinkedList<>();
+    private final Set<String> queued = new HashSet<>();
+    private final File queueFile;
+    private BufferedWriter queueWriter;
+    private int logOpsCount = 0;
+
     private final AtomicInteger roundRobin = new AtomicInteger();
     private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "gateway-monitor");
         t.setDaemon(true);
         return t;
     });
-    private SystemStats lastStats; // protegido por synchronized(this) em notifyIfChanged
+    private SystemStats lastStats; // protegido por synchronized(this) em notifyIfChanged e no construtor
 
     /**
-     * Construtor da Gateway. Inicializa os agendamentos periódicos de monitorização dos Barrels.
+     * Construtor da Gateway utilizando o ficheiro padrão de persistência de URLs.
      *
      * @param registry Referência para o RMI Registry onde os Barrels estão ou serão registados
      * @throws RemoteException se ocorrer um erro durante a exportação RMI do objeto
      */
-    protected GatewayServer(Registry registry) throws RemoteException {
+    public GatewayServer(Registry registry) throws RemoteException {
+        this(registry, new File(DEFAULT_QUEUE_FILE));
+    }
+
+    /**
+     * Construtor da Gateway especificando o ficheiro de persistência de URLs.
+     * Permite isolar ambientes de teste e produção.
+     *
+     * @param registry Referência para o RMI Registry
+     * @param queueFile Ficheiro em disco para persistência da fila de URLs
+     * @throws RemoteException se ocorrer um erro durante a exportação RMI do objeto
+     */
+    public GatewayServer(Registry registry, File queueFile) throws RemoteException {
         super();
         this.registry = registry;
+        this.queueFile = queueFile;
+
+        loadQueueFromDisk();
+        refreshBarrels();
+        this.lastStats = computeStats();
+
+        // Adiciona shutdown hook para fechar e compactar a fila em disco graciosamente
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            close();
+        }, "gateway-shutdown"));
+
         executor.scheduleWithFixedDelay(this::monitor, 0, 2, TimeUnit.SECONDS);
     }
 
@@ -141,18 +176,21 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
         return q.isEmpty() ? new String[0] : q.split("\\s+");
     }
 
-    // ------------------------------------------------------------------ failover
+    // ------------------------------------------------------------------ failover e balanceamento
 
     /**
      * Executa uma operação remota num Storage Barrel com balanceamento round-robin e tolerância a falhas.
-     * Se um Barrel falhar com {@link RemoteException}, é removido da lista de Barrels ativos e o pedido
-     * é automaticamente reenviado para outro Barrel disponível sem falhar para o cliente.
+     * <p>
+     * Se um Barrel lançar qualquer {@link RemoteException} (ex: quebra de rede, ConnectException, processo terminado),
+     * a Gateway remove-o imediatamente do conjunto de Barrels ativos, reagenda o envio das estatísticas
+     * aos clientes e tenta o próximo Barrel disponível de forma 100% transparente.
+     * </p>
      *
      * @param <T> Tipo do resultado retornado pela chamada
      * @param call Função com a operação a executar no Barrel selecionado
      * @param measure Se true, mede o tempo de resposta e acumula nas métricas de desempenho do Barrel
      * @return Resultado devolvido pelo Barrel
-     * @throws RemoteException se nenhum Barrel estiver disponível ou todos falharem após tentativas de reconexão
+     * @throws RemoteException se nenhum Barrel estiver disponível ou todos falharem após tentativas
      */
     private <T> T withFailover(BarrelCall<T> call, boolean measure) throws RemoteException {
         for (int attempt = 0; attempt < 2; attempt++) {
@@ -171,17 +209,18 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
                         if (measure) recordTime(name, (System.nanoTime() - t0) / 1_000_000);
                         return result;
                     } catch (RemoteException e) {
-                        System.err.println("Aviso: " + name + " falhou (" + e.getClass().getSimpleName()
-                                + "). A tentar outro Barrel...");
+                        System.err.println("Aviso: Falha de comunicação com " + name + " ("
+                                + e.getClass().getSimpleName() + ": " + e.getMessage()
+                                + "). Barrel removido da lista ativa; a tentar failover...");
                         barrels.remove(name);
                         sizes.remove(name);
-                        scheduleNotify();
+                        scheduleNotify(); // Notifica listeners imediatamente da queda do Barrel
                     }
                 }
             }
-            refreshBarrels(); // todos falharam: pode haver Barrels novos/reiniciados
+            refreshBarrels(); // Todos os Barrels falharam ou nenhum conhecido: tenta redescobrir no registry
         }
-        throw new RemoteException("Nenhum Storage Barrel disponível");
+        throw new RemoteException("Nenhum Storage Barrel disponível no momento");
     }
 
     /**
@@ -191,40 +230,55 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
      * @param ms Duração da resposta em milissegundos
      */
     private void recordTime(String barrel, long ms) {
-        long[] t = timing.computeIfAbsent(barrel, _ -> new long[2]);
+        long[] t = timing.computeIfAbsent(barrel, k -> new long[2]);
         synchronized (t) { t[0]++; t[1] += ms; }
         scheduleNotify();
     }
 
     /**
-     * Sincroniza a lista de Barrels com o RMI Registry.
-     * Remove entradas que já não se encontram registadas e valida novas instâncias através de {@link BarrelService#ping()}.
+     * Sincroniza a lista de Barrels ativos com o RMI Registry.
+     * Remove entradas inativas e valida instâncias ativas através de {@link BarrelService#ping()}.
      */
     private synchronized void refreshBarrels() {
         try {
             Set<String> bound = new HashSet<>();
-            for (String n : registry.list())
-                if (n.startsWith(StorageBarrelServer.NAME_PREFIX)) bound.add(n);
+            for (String n : registry.list()) {
+                if (n.startsWith(StorageBarrelServer.NAME_PREFIX)) {
+                    bound.add(n);
+                }
+            }
+
+            // Remove barrels que já não constam no registry
             barrels.keySet().retainAll(bound);
             sizes.keySet().retainAll(bound);
+
             for (String n : bound) {
-                if (barrels.containsKey(n)) continue;
+                if (barrels.containsKey(n)) {
+                    // Valida se o stub existente continua contactável
+                    try {
+                        if (barrels.get(n).ping()) continue;
+                    } catch (RemoteException e) {
+                        barrels.remove(n);
+                        sizes.remove(n);
+                    }
+                }
                 try {
                     BarrelService b = (BarrelService) registry.lookup(n);
                     if (b.ping()) {
                         barrels.put(n, b);
-                        System.out.println("Barrel ativo: " + n);
+                        sizes.put(n, b.getIndexSize());
+                        System.out.println("Storage Barrel descoberto e ativo: " + n);
                     }
                 } catch (RemoteException | NotBoundException e) {
-                    // entrada antiga/morta no registry: ignorar
+                    // Registo morto/antigo no registry: ignorar
                 }
             }
         } catch (RemoteException e) {
-            System.err.println("Erro ao ler o registry: " + e.getMessage());
+            System.err.println("Aviso: Erro ao consultar o RMI Registry na Gateway: " + e.getMessage());
         }
     }
 
-    // ------------------------------------------------------------------ indexação / fila de URLs
+    // ------------------------------------------------------------------ fila de URLs resiliente
 
     /**
      * {@inheritDoc}
@@ -255,28 +309,65 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
 
     /**
      * {@inheritDoc}
+     * <p>
+     * Garante adição atómica em memória e persistência síncrona no log em disco.
+     * </p>
      */
     @Override
     public void enqueue(String url) throws RemoteException {
-        if (url != null && queued.add(url)) urlQueue.add(url); // sem duplicados pendentes
+        if (url == null || url.isBlank()) return;
+        String clean = url.trim();
+        synchronized (queueLock) {
+            if (queued.add(clean)) {
+                urlQueue.add(clean);
+                appendLogEntry("+ " + clean);
+            }
+        }
     }
 
     /**
      * {@inheritDoc}
+     * <p>
+     * Garante adição atómica em lote e persistência no log em disco.
+     * </p>
      */
     @Override
     public void enqueueAll(List<String> urls) throws RemoteException {
-        for (String u : urls) enqueue(u);
+        if (urls == null || urls.isEmpty()) return;
+        synchronized (queueLock) {
+            for (String u : urls) {
+                if (u != null && !u.isBlank()) {
+                    String clean = u.trim();
+                    if (queued.add(clean)) {
+                        urlQueue.add(clean);
+                        appendLogEntry("+ " + clean);
+                    }
+                }
+            }
+        }
     }
 
     /**
      * {@inheritDoc}
+     * <p>
+     * Retira o próximo URL de forma thread-safe e regista a remoção no log de persistência.
+     * Dispara compactação periódica do log quando o limiar de operações é atingido.
+     * </p>
      */
     @Override
     public String take() throws RemoteException {
-        String u = urlQueue.poll();
-        if (u != null) queued.remove(u);
-        return u;
+        synchronized (queueLock) {
+            String u = urlQueue.poll();
+            if (u != null) {
+                queued.remove(u);
+                appendLogEntry("- " + u);
+                logOpsCount++;
+                if (logOpsCount >= COMPACT_THRESHOLD) {
+                    compactLogLocked();
+                }
+            }
+            return u;
+        }
     }
 
     /**
@@ -284,10 +375,138 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
      */
     @Override
     public int size() throws RemoteException {
-        return urlQueue.size();
+        synchronized (queueLock) {
+            return urlQueue.size();
+        }
     }
 
-    // ------------------------------------------------------------------ estatísticas
+    /**
+     * Carrega os URLs pendentes a partir do ficheiro de persistência no arranque.
+     * Executa automaticamente uma compactação para manter o ficheiro limpo.
+     */
+    private void loadQueueFromDisk() {
+        synchronized (queueLock) {
+            if (queueFile.exists() && queueFile.length() > 0) {
+                try (BufferedReader br = new BufferedReader(new FileReader(queueFile, StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = br.readLine()) != null) {
+                        line = line.trim();
+                        if (line.isEmpty()) continue;
+                        if (line.startsWith("+ ")) {
+                            String u = line.substring(2).trim();
+                            if (!u.isEmpty() && queued.add(u)) {
+                                urlQueue.add(u);
+                            }
+                        } else if (line.startsWith("- ")) {
+                            String u = line.substring(2).trim();
+                            if (!u.isEmpty()) {
+                                queued.remove(u);
+                                urlQueue.remove(u);
+                            }
+                        } else {
+                            // Compatibilidade com ficheiros simples contendo 1 URL por linha
+                            if (queued.add(line)) {
+                                urlQueue.add(line);
+                            }
+                        }
+                    }
+                    System.out.println("Fila de URLs restaurada do disco com " + urlQueue.size() + " URLs pendentes.");
+                } catch (IOException e) {
+                    System.err.println("Aviso ao ler ficheiro de persistência da fila: " + e.getMessage());
+                }
+            }
+            compactLogLocked();
+        }
+    }
+
+    /**
+     * Escreve uma entrada no ficheiro de log da fila e descarrega imediatamente os buffers.
+     *
+     * @param entry Linha a escrever no log (ex: "+ URL" ou "- URL")
+     */
+    private void appendLogEntry(String entry) {
+        try {
+            if (queueWriter == null) {
+                openWriterLocked();
+            }
+            if (queueWriter != null) {
+                queueWriter.write(entry);
+                queueWriter.newLine();
+                queueWriter.flush();
+            }
+        } catch (IOException e) {
+            System.err.println("Erro ao persistir entrada na fila de URLs: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Abre o escritor em modo append para o ficheiro de persistência.
+     */
+    private void openWriterLocked() {
+        try {
+            File parent = queueFile.getParentFile();
+            if (parent != null && !parent.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                parent.mkdirs();
+            }
+            queueWriter = new BufferedWriter(new FileWriter(queueFile, StandardCharsets.UTF_8, true));
+        } catch (IOException e) {
+            System.err.println("Erro ao abrir escritor para fila de URLs: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Fecha com segurança o escritor do ficheiro de log.
+     */
+    private void closeWriterLocked() {
+        if (queueWriter != null) {
+            try {
+                queueWriter.close();
+            } catch (IOException ignored) {}
+            queueWriter = null;
+        }
+    }
+
+    /**
+     * Compacta o ficheiro de log em disco, reescrevendo unicamente os URLs pendentes atuais.
+     * Deve ser chamado sempre com o lock {@link #queueLock} adquirido.
+     */
+    private void compactLogLocked() {
+        closeWriterLocked();
+        try {
+            File parent = queueFile.getParentFile();
+            if (parent != null && !parent.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                parent.mkdirs();
+            }
+            try (BufferedWriter bw = new BufferedWriter(new FileWriter(queueFile, StandardCharsets.UTF_8, false))) {
+                for (String url : urlQueue) {
+                    bw.write("+ " + url);
+                    bw.newLine();
+                }
+                bw.flush();
+            }
+            logOpsCount = 0;
+        } catch (IOException e) {
+            System.err.println("Aviso ao compactar ficheiro da fila de URLs: " + e.getMessage());
+        } finally {
+            openWriterLocked();
+        }
+    }
+
+    /**
+     * Encerra graciosamente os recursos da Gateway (ficheiro de log e executor de monitorização).
+     */
+    @Override
+    public void close() {
+        synchronized (queueLock) {
+            compactLogLocked();
+            closeWriterLocked();
+        }
+        executor.shutdownNow();
+    }
+
+    // ------------------------------------------------------------------ estatísticas e callbacks
 
     /**
      * {@inheritDoc}
@@ -299,11 +518,27 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
 
     /**
      * {@inheritDoc}
+     * <p>
+     * Regista o listener de forma thread-safe sem duplicações e envia imediatamente
+     * o snapshot de estatísticas atual. Se a chamada remota inicial falhar, o listener
+     * é prontamente desregistado.
+     * </p>
      */
     @Override
     public void registerStatsListener(StatsListener l) throws RemoteException {
-        listeners.add(l);
-        l.onStatsChanged(computeStats()); // estado inicial
+        if (l == null) return;
+        listeners.addIfAbsent(l);
+        SystemStats current;
+        synchronized (this) {
+            current = computeStats();
+            lastStats = current;
+        }
+        try {
+            l.onStatsChanged(current); // Envio imediato do estado inicial
+        } catch (RemoteException e) {
+            listeners.remove(l);
+            throw e;
+        }
     }
 
     /**
@@ -311,7 +546,9 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
      */
     @Override
     public void unregisterStatsListener(StatsListener l) throws RemoteException {
-        listeners.remove(l);
+        if (l != null) {
+            listeners.remove(l);
+        }
     }
 
     /**
@@ -347,18 +584,27 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     }
 
     /**
-     * Notifica todos os listeners registados via callback RMI caso o estado das estatísticas tenha mudado.
-     * Remove automaticamente listeners inacessíveis cuja chamada resulte em RemoteException.
+     * Notifica todos os listeners registados via callback RMI estritamente quando o estado das estatísticas mudar.
+     * <p>
+     * Se um listener estiver inalcançável (RemoteException), é removido de imediato da lista de subscritores
+     * sem bloquear nem lançar exceções para os restantes listeners.
+     * </p>
      */
     private synchronized void notifyIfChanged() {
         SystemStats s = computeStats();
-        if (s.equals(lastStats)) return;
+        if (s.equals(lastStats)) return; // Notifica apenas perante mudanças reais
         lastStats = s;
+
         for (StatsListener l : listeners) {
             try {
                 l.onStatsChanged(s);
             } catch (RemoteException e) {
-                listeners.remove(l); // cliente desapareceu
+                System.out.println("StatsListener inalcançável detetado (" + e.getClass().getSimpleName()
+                        + "). Removido da lista de callbacks.");
+                listeners.remove(l);
+            } catch (Throwable t) {
+                System.err.println("Erro inesperado no callback de estatísticas: " + t.getMessage());
+                listeners.remove(l);
             }
         }
     }
@@ -370,17 +616,25 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     private void monitor() {
         try {
             refreshBarrels();
+            boolean changed = false;
             for (Map.Entry<String, BarrelService> e : new ArrayList<>(barrels.entrySet())) {
                 try {
-                    sizes.put(e.getKey(), e.getValue().getIndexSize());
+                    int sz = e.getValue().getIndexSize();
+                    Integer prev = sizes.put(e.getKey(), sz);
+                    if (prev == null || prev != sz) {
+                        changed = true;
+                    }
                 } catch (RemoteException ex) {
                     barrels.remove(e.getKey());
                     sizes.remove(e.getKey());
+                    changed = true;
                 }
             }
-            notifyIfChanged();
+            if (changed) {
+                notifyIfChanged();
+            }
         } catch (Throwable t) {
-            System.err.println("Erro no monitor: " + t);
+            System.err.println("Erro no monitor da Gateway: " + t);
         }
     }
 
@@ -396,13 +650,16 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     public static void main(String[] args) {
         int port = args.length > 0 ? Integer.parseInt(args[0]) : 1099;
         try {
+            Registry localReg;
             try {
-                registryRef = LocateRegistry.createRegistry(port);
+                localReg = LocateRegistry.createRegistry(port);
             } catch (ExportException e) {
-                registryRef = LocateRegistry.getRegistry(port); // já existia
+                localReg = LocateRegistry.getRegistry(port); // já existia
             }
-            GatewayServer gw = new GatewayServer(registryRef);
-            registryRef.rebind(GATEWAY_NAME, gw);
+            registryRef = localReg;
+            Registry remoteReg = LocateRegistry.getRegistry("localhost", port);
+            GatewayServer gw = new GatewayServer(remoteReg);
+            localReg.rebind(GATEWAY_NAME, gw);
             System.out.println("Gateway pronta no porto " + port + " (nome: " + GATEWAY_NAME + ").");
         } catch (Exception e) {
             System.err.println("Erro ao iniciar a Gateway: " + e.getMessage());

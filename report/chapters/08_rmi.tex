@@ -1,0 +1,19 @@
+\chapter{Mecanismos RMI e Callbacks}
+
+\section{Serviços e Interfaces Remotas}
+A comunicação distribuída apoia-se em quatro interfaces RMI principais:
+\begin{itemize}
+    \item \texttt{GatewayService}: Ponto de entrada das operações do cliente;
+    \item \texttt{UrlQueueService}: Interface de gestão da fila de exploração pelos \emph{Downloaders};
+    \item \texttt{BarrelService}: Interface exposta pelos \emph{Storage Barrels};
+    \item \texttt{StatsListener}: Interface de \emph{callback} para notificações do estado do sistema.
+\end{itemize}
+
+\section{Mecanismo de Callbacks de Estatísticas}
+A Gateway implementa o padrão \emph{Observer}/\emph{Callback} para notificação de estatísticas. Quando um cliente subscreve as métricas via \texttt{registerStatsListener}:
+\begin{enumerate}
+    \item O cliente envia a sua referência remota (\texttt{StatsListener});
+    \item A Gateway envia de imediato um \emph{snapshot} inicial das estatísticas (\texttt{SystemStats});
+    \item Um monitor em \emph{background} avalia periodicamente o estado do sistema. Se o novo estado for diferente do anterior (\texttt{!s.equals(lastStats)}), a Gateway invoca \texttt{onStatsChanged(s)} nos subscritores;
+    \item Se for detetada uma \texttt{RemoteException} ao notificar um cliente (cliente inalcançável), este é automaticamente removido da lista de subscritores.
+\end{enumerate}
