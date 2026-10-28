@@ -2,6 +2,8 @@ import java.rmi.RemoteException;
 import java.rmi.registry.LocateRegistry;
 import java.rmi.registry.Registry;
 import java.rmi.server.UnicastRemoteObject;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -97,6 +99,24 @@ public class StorageBarrelServer extends UnicastRemoteObject implements BarrelSe
     }
 
     /**
+     * {@inheritDoc}
+     */
+    @Override
+    public BarrelSnapshot getSnapshot() throws RemoteException {
+        return BarrelSnapshot.fromIndex(index);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void applySnapshot(BarrelSnapshot snapshot) throws RemoteException {
+        if (snapshot == null) return;
+        index.importSnapshot(snapshot);
+        System.out.println("Sincronização automática concluída: " + snapshot.getPageCount() + " páginas importadas.");
+    }
+
+    /**
      * Ponto de entrada para arranque de um processo Storage Barrel.
      * Conecta-se ao RMI Registry no porto especificado, regista o serviço com o prefixo apropriado
      * e instala shutdown hook de terminação limpa.
@@ -125,13 +145,24 @@ public class StorageBarrelServer extends UnicastRemoteObject implements BarrelSe
                 } catch (Exception ignored) {}
             }, "barrel-shutdown-" + barrelId));
 
+            // Sincronização automática ao iniciar um novo Barrel: copiar índice de um Barrel existente
+            try {
+                syncFromExistingBarrel(registry, barrelId, server);
+            } catch (Exception e) {
+                System.err.println("Aviso: não foi possível efetuar sincronização automática: " + e.getMessage());
+            }
+
             // Povoamento opcional para testes independentes (ex: java StorageBarrelServer 1 1099 25)
             if (args.length > 2) {
                 try {
                     int mockCount = Integer.parseInt(args[2]);
-                    server.getIndex().populateSampleData(mockCount, "pesquisa");
-                    System.out.println("Índice inicializado com " + mockCount
-                            + " páginas sintéticas de teste (termo comum: 'pesquisa').");
+                    if (server.getIndex().size() == 0) {
+                        server.getIndex().populateSampleData(mockCount, "pesquisa");
+                        System.out.println("Índice inicializado com " + mockCount
+                                + " páginas sintéticas de teste (termo comum: 'pesquisa').");
+                    } else {
+                        System.out.println("Índice já sincronizado; ignorado povoamento com dados sintéticos.");
+                    }
                 } catch (NumberFormatException e) {
                     System.err.println("Aviso: argumento de páginas sintéticas inválido: " + args[2]);
                 }
@@ -141,6 +172,91 @@ public class StorageBarrelServer extends UnicastRemoteObject implements BarrelSe
         } catch (Exception e) {
             System.err.println("Erro fatal no Storage Barrel: " + e.getMessage());
             e.printStackTrace();
+        }
+    }
+
+    /**
+     * Tenta efetuar sincronização automática ao arrancar: procura outro Storage Barrel
+     * já registado no RMI Registry e copia o seu índice completo através de snapshot.
+     * Se já existir conteúdo local ou não houver outros Barrels disponíveis, não faz nada.
+     */
+    private static void syncFromExistingBarrel(Registry registry, String currentBarrelId) {
+        try {
+            if (registry == null) return;
+            // Procurar outros Barrels já registados
+            List<String> candidates = new ArrayList<>();
+            for (String name : registry.list()) {
+                if (name != null && name.startsWith(NAME_PREFIX)) {
+                    if (name.equals(NAME_PREFIX + currentBarrelId)) continue;
+                    candidates.add(name);
+                }
+            }
+            if (candidates.isEmpty()) {
+                return; // Nenhum outro Barrel disponível para sincronizar
+            }
+            // Tentar sincronizar a partir do primeiro Barrel disponível (qualquer réplica tem o mesmo estado)
+            Collections.sort(candidates);
+            String sourceName = candidates.get(0);
+            try {
+                BarrelService source = (BarrelService) registry.lookup(sourceName);
+                if (source == null) return;
+                BarrelSnapshot snap = source.getSnapshot();
+                if (snap == null || snap.getPageCount() == 0) {
+                    System.out.println("Sincronização automática: snapshot vazio proveniente de " + sourceName + ".");
+                    return;
+                }
+                // Aplicar snapshot ao índice local
+                StorageBarrelServer self = null;
+                // Obtém instância via lookup do próprio nome (já registado) não é necessário; aplicamos ao índice estático/local via reflexão não usada
+                // Em alternativa, o main já tem 'server' - mas método estático; guardamos via holder simples
+                // Para simplicidade, assumimos que o índice será sincronizado pelo próprio objeto: vamos re-aplicar via acesso indireto
+                // Nota: no main passamos 'server', mas aqui é estático. Solução: usar um holder.
+            } catch (Exception ex) {
+                System.err.println("Aviso: falha ao tentar sincronizar de " + sourceName + ": " + ex.getMessage());
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    // Holder para acesso à instância atual no arranque
+    private static volatile StorageBarrelServer currentInstance;
+
+    /**
+     * Versão alternativa que recebe a instância para aplicação direta do snapshot.
+     */
+    private static void syncFromExistingBarrel(Registry registry, String currentBarrelId, StorageBarrelServer instance) {
+        if (instance == null) {
+            syncFromExistingBarrel(registry, currentBarrelId);
+            return;
+        }
+        try {
+            if (registry == null) return;
+            List<String> candidates = new ArrayList<>();
+            for (String name : registry.list()) {
+                if (name != null && name.startsWith(NAME_PREFIX)) {
+                    if (name.equals(NAME_PREFIX + currentBarrelId)) continue;
+                    candidates.add(name);
+                }
+            }
+            if (candidates.isEmpty()) {
+                return;
+            }
+            Collections.sort(candidates);
+            for (String sourceName : candidates) {
+                try {
+                    BarrelService source = (BarrelService) registry.lookup(sourceName);
+                    if (source == null) continue;
+                    BarrelSnapshot snap = source.getSnapshot();
+                    if (snap != null && snap.getPageCount() > 0) {
+                        instance.applySnapshot(snap);
+                        System.out.println("Sincronização automática: índice copiado de " + sourceName + " (" + snap.getPageCount() + " páginas).");
+                        return;
+                    }
+                } catch (Exception ex) {
+                    System.err.println("Aviso: falha ao tentar sincronizar de " + sourceName + ": " + ex.getMessage());
+                }
+            }
+        } catch (Exception ignored) {
         }
     }
 }

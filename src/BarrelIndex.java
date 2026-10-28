@@ -199,6 +199,130 @@ public class BarrelIndex {
         }
     }
 
+    // ---------------------------- Sincronização por snapshot ----------------------------
+
+    Map<String, String[]> exportPages() {
+        lock.readLock().lock();
+        try {
+            Map<String, String[]> copy = new HashMap<>(pages.size() * 2);
+            for (Map.Entry<String, String[]> e : pages.entrySet()) {
+                String[] meta = e.getValue();
+                copy.put(e.getKey(), new String[]{meta[0], meta[1]});
+            }
+            return copy;
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    Map<String, Set<String>> exportInvertedIndex() {
+        lock.readLock().lock();
+        try {
+            Map<String, Set<String>> copy = new HashMap<>(invertedIndex.size() * 2);
+            for (Map.Entry<String, Set<String>> e : invertedIndex.entrySet()) {
+                copy.put(e.getKey(), new HashSet<>(e.getValue()));
+            }
+            return copy;
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    Map<String, Set<String>> exportPageWords() {
+        lock.readLock().lock();
+        try {
+            Map<String, Set<String>> copy = new HashMap<>(pageWords.size() * 2);
+            for (Map.Entry<String, Set<String>> e : pageWords.entrySet()) {
+                copy.put(e.getKey(), new HashSet<>(e.getValue()));
+            }
+            return copy;
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    Map<String, Set<String>> exportOutLinks() {
+        lock.readLock().lock();
+        try {
+            Map<String, Set<String>> copy = new HashMap<>(outLinks.size() * 2);
+            for (Map.Entry<String, Set<String>> e : outLinks.entrySet()) {
+                copy.put(e.getKey(), new HashSet<>(e.getValue()));
+            }
+            return copy;
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    Map<String, Set<String>> exportIncoming() {
+        lock.readLock().lock();
+        try {
+            Map<String, Set<String>> copy = new HashMap<>(incoming.size() * 2);
+            for (Map.Entry<String, Set<String>> e : incoming.entrySet()) {
+                copy.put(e.getKey(), new HashSet<>(e.getValue()));
+            }
+            return copy;
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
+
+    void importSnapshot(BarrelSnapshot snap) {
+        if (snap == null) return;
+        lock.writeLock().lock();
+        try {
+            invertedIndex.clear();
+            pages.clear();
+            pageWords.clear();
+            outLinks.clear();
+            incoming.clear();
+
+            // Restaurar páginas
+            Map<String, String[]> sp = snap.getPages();
+            if (sp != null) {
+                for (Map.Entry<String, String[]> e : sp.entrySet()) {
+                    String[] meta = e.getValue();
+                    pages.put(e.getKey(), new String[]{meta != null && meta.length > 0 ? meta[0] : e.getKey(),
+                            meta != null && meta.length > 1 && meta[1] != null ? meta[1] : ""});
+                }
+            }
+
+            // Restaurar página -> palavras
+            Map<String, Set<String>> spw = snap.getPageWords();
+            if (spw != null) {
+                for (Map.Entry<String, Set<String>> e : spw.entrySet()) {
+                    pageWords.put(e.getKey(), e.getValue() != null ? new HashSet<>(e.getValue()) : new HashSet<>());
+                }
+            }
+
+            // Restaurar índice invertido
+            Map<String, Set<String>> sii = snap.getInvertedIndex();
+            if (sii != null) {
+                for (Map.Entry<String, Set<String>> e : sii.entrySet()) {
+                    invertedIndex.put(e.getKey(), e.getValue() != null ? new HashSet<>(e.getValue()) : new HashSet<>());
+                }
+            }
+
+            // Restaurar out-links
+            Map<String, Set<String>> sol = snap.getOutLinks();
+            if (sol != null) {
+                for (Map.Entry<String, Set<String>> e : sol.entrySet()) {
+                    outLinks.put(e.getKey(), e.getValue() != null ? new HashSet<>(e.getValue()) : new HashSet<>());
+                }
+            }
+
+            // Restaurar in-links
+            Map<String, Set<String>> sin = snap.getIncoming();
+            if (sin != null) {
+                for (Map.Entry<String, Set<String>> e : sin.entrySet()) {
+                    incoming.put(e.getKey(), e.getValue() != null ? new HashSet<>(e.getValue()) : new HashSet<>());
+                }
+            }
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
     /**
      * Povoa o índice com dados sintéticos controlados para validação da paginação (10 em 10),
      * ordenação decrescente por in-links e testes funcionais sem dependência de Downloaders.

@@ -51,4 +51,20 @@ public interface BarrelService extends Remote {
      * @throws RemoteException se o Barrel estiver inacessível
      */
     boolean ping() throws RemoteException;
+
+    /**
+     * Obtém um snapshot completo do índice atual para sincronização de novos Barrels.
+     *
+     * @return Snapshot serializável com todo o conteúdo do índice
+     * @throws RemoteException se ocorrer um erro na comunicação remota RMI
+     */
+    BarrelSnapshot getSnapshot() throws RemoteException;
+
+    /**
+     * Aplica um snapshot completo ao índice deste Barrel (sincronização).
+     *
+     * @param snapshot Snapshot a aplicar
+     * @throws RemoteException se ocorrer um erro na comunicação remota RMI
+     */
+    void applySnapshot(BarrelSnapshot snapshot) throws RemoteException;
 }

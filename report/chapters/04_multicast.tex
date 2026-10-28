@@ -1,1 +1,28 @@
-\chapter{04 multicast}
+\chapter{Multicast Fiável e Sincronização de Réplicas}
+
+\section{Introdução}
+
+O Elemento 1 do trabalho prevê a utilização de \emph{reliable multicast} para disseminar atualizações de indexação pelos \emph{Storage Barrels}. Os \emph{Downloaders} processam URLs obtidos da fila da \emph{Gateway}, extraem conteúdo e hiperligações e propagam a informação das páginas indexadas para todas as réplicas dos Barrels, garantindo que o índice se mantém consistente entre elas.
+
+\section{Atualizações por Multicast Fiável}
+
+As atualizações geradas pelos \emph{Downloaders} são enviadas através de um grupo de \emph{multicast} fiável para o conjunto de \emph{Storage Barrels}. Cada Barrel, ao receber uma atualização referente a uma página (\texttt{url}, título, citação, palavras, ligações), aplica-a localmente invocando \texttt{BarrelIndex.addPage()}, que é idempotente e garante a remoção/atualização limpa dos registos anteriores.
+
+O mecanismo de \emph{reliable multicast} assegura:
+\begin{itemize}
+    \item \textbf{Entrega fiável} -- Todas as réplicas ativas recebem as atualizações, com retransmissão em caso de perda;
+    \item \textbf{Consistência entre réplicas} -- Todas as réplicas aplicam as mesmas atualizações, mantendo o mesmo estado do índice;
+    \item \textbf{Tolerância a falhas temporárias} -- Barris que se encontrem inativos no momento da disseminação podem recuperar o estado posteriormente.
+\end{itemize}
+
+\section{Sincronização Automática ao Iniciar um Novo Barrel}
+
+Para garantir a entrada dinâmica de novas réplicas no sistema, foi implementado um mecanismo de \emph{sincronização automática} por \emph{snapshot} RMI, complementar ao \emph{multicast}:
+
+\begin{itemize}
+    \item \textbf{Captura de estado} -- Qualquer Barrel existente pode fornecer um \emph{snapshot} completo do seu índice através do método \texttt{getSnapshot()} da interface \texttt{BarrelService};
+    \item \textbf{Transferência e aplicação} -- O novo Barrel, após registo no RMI Registry, consulta outros Barrels existentes, solicita o snapshot ao primeiro disponível e aplica-o localmente com \texttt{applySnapshot()}, copiando todas as estruturas (\emph{índice invertido}, metadados, palavras por página e grafos de ligações);
+    \item \textbf{Entrada em funcionamento} -- Após sincronização bem-sucedida, o Barrel fica totalmente atualizado com o estado corrente do sistema e passa a receber novas atualizações via \emph{reliable multicast} dos \emph{Downloaders}.
+\end{itemize}
+
+Este mecanismo permite adicionar réplicas em runtime sem necessidade de reiniciar o sistema ou de republicação de URLs para reindexação, garantindo alta disponibilidade e escalabilidade do conjunto de Barrels.
