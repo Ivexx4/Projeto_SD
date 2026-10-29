@@ -1,32 +1,40 @@
 \begin{table}[H]
     \centering
-    \caption{Plano de testes e validação de funcionalidades (resultados da bateria executada em 28/10/2026)}
+    \caption{Plano de testes e validação de funcionalidades (bateria executada em 29/10/2026)}
     \label{tab:testes}
     \small
-    \begin{tabular}{@{}cp{9.4cm}cc@{}}
+    \begin{tabular}{@{}cp{8.2cm}p{2.9cm}c@{}}
         \toprule
-        \textbf{\#} & \textbf{Descrição do teste} & \textbf{Resp.} & \textbf{Resultado} \\
+        \textbf{\#} & \textbf{Descrição do teste} & \textbf{Cobertura} & \textbf{Resultado} \\
         \midrule
-        1 & Pesquisa distribuída com 2 Barrels ativos em \emph{round-robin} & E2 & PASS (código) \\
-        2 & Queda abrupta de 1 Barrel durante pesquisa (\emph{failover} transparente) & E2 & PASS \\
-        3 & Falha de todos os Barrels e posterior recuperação após reinício & E2 & PARCIAL \\
-        4 & Paginação de resultados de 10 em 10 (navegação \emph{next}/\emph{previous}) & E2 & PASS \\
-        5 & Reinício da Gateway com cliente ativo (reconexão via \emph{backoff}) & E2 & PASS (código) \\
-        6 & Notificação de estatísticas em tempo real apenas perante alterações & E2 & PASS \\
-        7 & Submissão e validação de URLs na fila com persistência em disco & E2 & PASS \\
-        8 & Indexação idêntica nas duas réplicas de Barrels via \emph{multicast} & E1 & POR VALIDAR \\
-        9 & Omissão/falha de Barrel durante \emph{multicast} com retransmissão & E1 & POR VALIDAR \\
-        10 & Sincronização do índice após reinício de um Barrel & E1 & POR VALIDAR \\
-        11 & Execução paralela de \emph{Downloaders} sem duplicação de processamento & E1 & POR VALIDAR \\
-        12 & Exploração iterativa/recursiva de todos os URLs descobertos a partir de uma raiz & E1/E2 & PASS \\
-        13 & Bateria JUnit 5 do E2 (21 testes, \texttt{mvnw test}) & E2 & 21 PASS / 0 FAIL \\
+        1 & Submissão de um URL pelo cliente, indexação ponta a ponta e pesquisa & RF1 / \texttt{EndToEndIndexingTest} & PASS \\
+        2 & Exploração iterativa/recursiva de todos os URLs descobertos & RF2 / \texttt{RecursiveCrawlTest} & PASS \\
+        3 & Conjunção de termos e normalização de maiúsculas/pontuação & RF3 / \texttt{GatewaySearchTest} & PASS \\
+        4 & Ordenação decrescente por número de in-links & RF4 / \texttt{GatewaySearchTest} & PASS \\
+        5 & Listagem das páginas que apontam para um URL & RF5 / \texttt{GatewaySearchTest} & PASS \\
+        6 & Estatísticas em tempo real e callbacks só perante alterações & RF6 / \texttt{GatewayStatsTest} & PASS \\
+        7 & Paginação de resultados de 10 em 10 (10/10/5) & RF7 / \texttt{GatewaySearchTest} & PASS \\
+        8 & Índice idêntico nas duas réplicas após multicast & TF1 / \texttt{ReplicationTest} & PASS \\
+        9 & Serviço correto com apenas um Barrel e a Gateway & TF2 / \texttt{GatewayLoadBalancingTest} & PASS \\
+        10 & Barrel reiniciado recupera o estado da réplica sobrevivente & TF3 / \texttt{BarrelSyncTest} & PASS \\
+        11 & Balanceamento \emph{round-robin} das pesquisas pelos Barrels & TF4 / \texttt{GatewayLoadBalancingTest} & PASS \\
+        12 & Downloaders em paralelo e cada URL entregue exatamente uma vez & TF5, TF7 / \texttt{ParallelDownloadersTest} & PASS \\
+        13 & Reinício da Gateway e callback inalcançável sem derrubar o serviço & TF6 / \texttt{GatewayLoadBalancingTest} & PASS \\
+        14 & \emph{Failover} transparente com um Barrel caído e erro sem Barrels & TF6 / \texttt{GatewayFailoverTest} & PASS \\
+        15 & Um novo Storage Barrel sincroniza o índice com os existentes & X4 / \texttt{BarrelSyncTest} & PASS \\
+        16 & Configuração lida de \texttt{googol.properties} sem recompilar & M3 / \texttt{ConfigPropertiesTest} & PASS \\
+        17 & Limpeza do índice e da fila, com estado limpo após reinício & D5 / \texttt{CleanStateTest} & PASS \\
+        18 & Rastreabilidade dos 34 pontos da checklist e das referências & R1--R5 / \texttt{ChecklistTraceabilityTest} & PASS \\
+        19 & Persistência da fila e semântica \emph{at-least-once} & \texttt{UrlQueueTest} & PASS \\
+        20 & Bateria JUnit 5 completa (\texttt{mvnw test}) & 47 testes / 13 classes & 47 PASS / 0 FAIL \\
         \bottomrule
     \end{tabular}
 
     \smallskip
     \footnotesize
-    ``PASS'' = verificado pela bateria automática; ``PASS (código)'' = implementado e
-    revisto, sem instrumentação dedicada; ``PARCIAL'' = a indisponibilidade total devolve
-    erro correto, mas a recuperação depende da sincronização de estado do Elemento 1;
-    ``POR VALIDAR'' = testes do Elemento 1 ainda sem execução automatizada registada.
+    ``PASS'' = verificado pela bateria automática indicada na coluna \emph{Cobertura};
+    a coluna mostra o ponto da checklist e a classe de teste. Todas as classes criam um
+    RMI Registry isolado e não dependem da Internet. A cobertura ponto a ponto está em
+    \texttt{docs/checklist-cobertura.md} e o tutorial de execução em
+    \texttt{docs/TESTES.md}.
 \end{table}

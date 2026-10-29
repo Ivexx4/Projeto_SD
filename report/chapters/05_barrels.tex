@@ -32,3 +32,5 @@ Para tal, foi implementado o seguinte mecanismo:
 \end{enumerate}
 
 Este mecanismo garante que todas as réplicas mantêm o mesmo estado do índice, permitindo que a \emph{Gateway} distribua pesquisas por qualquer Barrel ativo (\emph{round-robin}) sem inconsistências, mesmo após adição dinâmica de novas réplicas ao sistema.
+
+O comportamento é validado automaticamente por \texttt{BarrelSyncTest}: um Barrel novo copia as 25 páginas de uma réplica existente (índice invertido e in-links), um Barrel reiniciado recupera o estado após uma queda, um índice local com conteúdo não é sobrescrito e a Gateway pesquisa no Barrel sincronizado sem distinguir réplicas. O \texttt{ReplicationTest} complementa a validação do \emph{multicast} com entrega idêntica, retransmissão e idempotência.

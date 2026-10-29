@@ -32,7 +32,8 @@ import java.util.concurrent.TimeUnit;
  * Limitação: os pendentes vivem em memória; se o Downloader terminar com pendentes por
  * entregar, a réplica em falta só os recupera através do {@link BarrelReceiver#snapshot()} da outra.
  */
-public class ReliableMulticast {
+public class ReliableMulticast implements AutoCloseable {
+    /** Período por omissão entre tentativas de retransmissão (ms). */
     private static final long RETRY_PERIOD_MS = 2000;
 
     private final String host;
@@ -47,7 +48,7 @@ public class ReliableMulticast {
     });
 
     /**
-     * Cria o emissor e arranca a thread de retransmissão.
+     * Cria o emissor e arranca a thread de retransmissão com o período por omissão (2 s).
      *
      * @param host       máquina onde está o RMI Registry
      * @param port       porto do RMI Registry
@@ -55,11 +56,37 @@ public class ReliableMulticast {
      *                   aos nomes {@code BarrelReceiver_<id>} no Registry
      */
     public ReliableMulticast(String host, int port, List<String> replicaIds) {
+        this(host, port, replicaIds, RETRY_PERIOD_MS);
+    }
+
+    /**
+     * Cria o emissor com um período de retransmissão configurável.
+     * <p>
+     * A sobrecarga com período explícito existe para testes automatizados, que podem
+     * assim validar a retransmissão sem esperar os 2 segundos do valor de produção.
+     * </p>
+     *
+     * @param host          máquina onde está o RMI Registry
+     * @param port          porto do RMI Registry
+     * @param replicaIds    identificadores das réplicas
+     * @param retryPeriodMs período entre tentativas de retransmissão, em milissegundos
+     */
+    public ReliableMulticast(String host, int port, List<String> replicaIds, long retryPeriodMs) {
         this.host = host;
         this.port = port;
         this.replicaIds = List.copyOf(replicaIds);
         for (String id : this.replicaIds) pending.put(id, new ConcurrentHashMap<>());
-        retrier.scheduleWithFixedDelay(this::retryPending, RETRY_PERIOD_MS, RETRY_PERIOD_MS, TimeUnit.MILLISECONDS);
+        long period = Math.max(1, retryPeriodMs);
+        retrier.scheduleWithFixedDelay(this::retryPending, period, period, TimeUnit.MILLISECONDS);
+    }
+
+    /**
+     * Pára a thread de retransmissão. As entregas já efetuadas mantêm-se; os pendentes
+     * que restarem deixam de ser retentados. Útil em testes para não deixar threads ativas.
+     */
+    @Override
+    public void close() {
+        retrier.shutdownNow();
     }
 
     /**

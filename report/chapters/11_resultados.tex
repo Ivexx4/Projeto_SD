@@ -1,9 +1,9 @@
 \chapter{Resultados e Distribuição de Tarefas}
 
-\section{Resultados da componente RPC/RMI}
+\section{Resultados da bateria automatizada}
 
-A bateria automática do Elemento 2 (JUnit~5, \texttt{mvnw test}) executou
-\textbf{19 testes com 0 falhas} num ambiente Windows com Java 23. Os resultados confirmam:
+A bateria completa (JUnit~5, \texttt{mvnw test}) executou \textbf{47 testes com 0
+falhas e 0 erros} num ambiente Windows com Java 23. Os resultados confirmam:
 
 \begin{itemize}
     \item paginação de 25 resultados em 10/10/5, com \texttt{hasNext}/\texttt{hasPrevious}
@@ -11,17 +11,30 @@ A bateria automática do Elemento 2 (JUnit~5, \texttt{mvnw test}) executou
     \item ordenação decrescente por in-links e consulta de 24 páginas que apontam para
           \texttt{pagina001};
     \item conjunção de termos e normalização de maiúsculas/pontuação na pesquisa;
+    \item submissão de um URL pelo cliente, indexação recursiva das páginas
+          descobertas, entrega às duas réplicas e pesquisa através da Gateway;
     \item estatísticas com os dois Barrels, top de pesquisas e tempo médio por Barrel,
-          com callbacks apenas quando o estado muda;
+          com callbacks apenas quando o estado muda e remoção segura de clientes
+          inalcançáveis;
     \item fila persistente entre reinícios e semântica \emph{at-least-once}: um URL
           retirado sem \texttt{ack} volta a ficar pendente no arranque seguinte;
-    \item failover transparente com um Barrel caído e \texttt{RemoteException} clara
-          quando não existe nenhum Barrel disponível.
+    \item \emph{failover} transparente com um Barrel caído, \emph{round-robin}
+          equilibrado e \texttt{RemoteException} clara quando não existe nenhum
+          Barrel disponível;
+    \item \emph{reliable multicast} com entrega idêntica às duas réplicas,
+          retransmissão para uma réplica que regressa e idempotência de duplicados;
+    \item sincronização automática de um novo Barrel e recuperação de estado após
+          uma queda, sem sobrescrever índices locais com conteúdo;
+    \item Downloaders em paralelo, com cada URL descarregado e entregue exatamente
+          uma vez;
+    \item configuração integralmente lida de \texttt{googol.properties} sem
+          recompilação e estado limpo após apagar índice e fila;
+    \item rastreabilidade automática dos 34 pontos da checklist.
 \end{itemize}
 
-A recuperação total após reinício de um Barrel e os testes de multicast/Downloaders
-dependem da componente do Elemento 1 e estão assinalados como pendentes na
-Tabela~\ref{tab:testes}.
+A Tabela~\ref{tab:testes} apresenta a correspondência entre cada teste e os pontos
+da checklist. A cobertura detalhada está em \texttt{docs/checklist-cobertura.md} e
+o tutorial de execução em \texttt{docs/TESTES.md}.
 
 \section{Distribuição de Tarefas}
 

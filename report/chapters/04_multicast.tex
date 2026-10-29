@@ -26,3 +26,5 @@ Para garantir a entrada dinâmica de novas réplicas no sistema, foi implementad
 \end{itemize}
 
 Este mecanismo permite adicionar réplicas em runtime sem necessidade de reiniciar o sistema ou de republicação de URLs para reindexação, garantindo alta disponibilidade e escalabilidade do conjunto de Barrels.
+
+O mesmo mecanismo é invocado pelo ponto de entrada \texttt{BarrelNode} logo após o registo do serviço e do recetor, pelo que um Barrel arrancado numa máquina remota também recupera o estado antes de começar a receber novas páginas. A sincronização e o \emph{reliable multicast} são cobertos por \texttt{BarrelSyncTest} e \texttt{ReplicationTest}.

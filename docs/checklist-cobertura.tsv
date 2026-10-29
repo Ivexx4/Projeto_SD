@@ -1,0 +1,35 @@
+id	categoria	descricao	estado	referencia	notas
+RF1	Requisitos Funcionais	Indexar um novo URL indicado pelo utilizador	AUTO	EndToEndIndexingTest#urlDoUtilizadorFicaPesquisavel	Percorre cliente, fila, Downloader, multicast e Barrels.
+RF2	Requisitos Funcionais	Indexação iterativa e recursiva dos URLs descobertos	AUTO	RecursiveCrawlTest#indexaTodosOsUrlsDescobertos	Segue hiperligações a partir de uma raiz ate a fila esvaziar.
+RF3	Requisitos Funcionais	Pesquisar um conjunto de palavras (conjunção)	AUTO	GatewaySearchTest#conjuncaoDeTermos	Todos os termos têm de estar presentes.
+RF4	Requisitos Funcionais	Ordenar resultados por número de in-links	AUTO	GatewaySearchTest#ordenacaoPorInLinks	A pagina com mais ligações recebidas surge primeiro.
+RF5	Requisitos Funcionais	Listar páginas com ligações para uma página	AUTO	GatewaySearchTest#consultaDeInLinks	Consulta direta do grafo de entrada.
+RF6	Requisitos Funcionais	Estatísticas em tempo real (top pesquisas, Barrels, tempos)	AUTO	GatewayStatsTest#pesquisaNotificaAlteracao	Callbacks e estado atualizado sem reiniciar.
+RF7	Requisitos Funcionais	Apresentar resultados 10 em 10	AUTO	GatewaySearchTest#primeiraPagina;GatewaySearchTest#paginasSeguintes	Paginação configurável em search.page.size.
+TF1	Tolerância a Falhas	Informação idêntica em todos os Barrels	AUTO	ReplicationTest#entregaIdenticaATodasAsReplicas	Também validado ponta a ponta em EndToEndIndexingTest.
+TF2	Tolerância a Falhas	Serviço correto com pelo menos um Barrel e a Gateway	AUTO	GatewayLoadBalancingTest#continuaAServirComUmSoBarrel	Um único Barrel ativo continua a servir.
+TF3	Tolerância a Falhas	Barrels recuperam o estado após uma queda	AUTO	BarrelSyncTest#barrelReiniciadoRecuperaEstado	Snapshot RMI a partir da réplica sobrevivente.
+TF4	Tolerância a Falhas	Balanceamento de carga das pesquisas pelos Barrels	AUTO	GatewayLoadBalancingTest#roundRobinDistribuiPesquisas	Round-robin observável por contadores.
+TF5	Tolerância a Falhas	Downloaders executam em paralelo	AUTO	ParallelDownloadersTest#downloadersProcessamEmParaleloSemDuplicar	Barreira HTTP prova concorrência real.
+TF6	Tolerância a Falhas	A Gateway recupera de avarias internas	AUTO	GatewayLoadBalancingTest#gatewayReiniciaEServeNovosPedidos;GatewayLoadBalancingTest#listenerInalcancavelNaoAfetaPesquisas	Reinício e callback inalcançável não derrubam o serviço.
+TF7	Tolerância a Falhas	Cada pedido de indexação é respondido por um só Downloader	AUTO	ParallelDownloadersTest#downloadersProcessamEmParaleloSemDuplicar	Cada URL descarregado e entregue exatamente uma vez.
+R1	Relatório	Tabela de testes com descrição e resultado pass/fail	DOC	report/tables/testes.tex	Tabela atualizada com os testes automatizados.
+R2	Relatório	Arquitetura detalhada do sistema	DOC	report/chapters/02_arquitetura.tex	Inclui diagrama de componentes e fluxo.
+R3	Relatório	Detalhes de RPC/RMI	DOC	report/chapters/08_rmi.tex	Interfaces, stubs, Registry e exportação.
+R4	Relatório	Detalhes de replicação e reliable multicast	DOC	report/chapters/04_multicast.tex;report/chapters/05_barrels.tex	Protocolo, retransmissão e sincronização de Barrels.
+R5	Relatório	Distribuição de tarefas pela equipa	DOC	report/tables/distribuicao_tarefas.tex	Tabela de responsabilidades.
+X1	Extras	Aprendizagem computacional distribuída	NONE		Nao implementado; sem impacto nos requisitos obrigatórios.
+X2	Extras	Índice Bloom ou mapeamento WordID para DocIDs	NONE		O índice invertido em memória foi a opção adotada.
+X3	Extras	Pesquisas avançadas e ranking para além dos in-links	NONE		A ordenação por in-links (RF4) é a única heurística de relevância.
+X4	Extras	Um novo Storage Barrel sincroniza-se com os existentes	AUTO	BarrelSyncTest#novoBarrelSincronizaIndiceComExistente	Cópia completa do snapshot no arranque.
+X5	Extras	Outros extras não enumerados	NONE		Sem extras adicionais implementados.
+M1	Pontos Obrigatórios	Pontualidade na entrega e na defesa	MANUAL		Verificado pela equipa no dia da defesa.
+M2	Pontos Obrigatórios	O sistema corre distribuído por várias máquinas	MANUAL		Procedimento manual descrito em docs/TESTES.md (duas máquinas).
+M3	Pontos Obrigatórios	Configuração em .properties sem recompilar	AUTO	ConfigPropertiesTest#todasAsChavesDocumentadasExistem	Chaves, valores e leitura por GoogolConfig validados.
+M4	Pontos Obrigatórios	Execução sem erros, exceções ou avarias	SUITE		Toda a bateria automatizada tem de passar sem falhas.
+M5	Pontos Obrigatórios	Código legível e documentado	MANUAL		Javadoc e nomes descritivos; revisto pela equipa.
+D1	Defesa	Chegar 15 minutos antes da defesa	MANUAL		Compromisso da equipa.
+D2	Defesa	Duas máquinas preparadas e ligadas	MANUAL		Checklist de defesa em docs/TESTES.md.
+D3	Defesa	Máquina 1: 1 Downloader, 1 Barrel e a Gateway	MANUAL		Comando de arranque documentado em docs/TESTES.md.
+D4	Defesa	Máquina 2: 1 Downloader, 1 Barrel e 1 Cliente	MANUAL		Comando de arranque documentado em docs/TESTES.md.
+D5	Defesa	Apagar os dados de teste para deixar o estado limpo	AUTO	CleanStateTest#limparIndiceEDadosDeTeste	Limpa índice e fila e confirma após reinício.

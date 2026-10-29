@@ -100,6 +100,16 @@ java -cp "target/classes;target/dependency/*" GoogolClient localhost 1099
 
 Linux/macOS: trocar `;` por `:` no classpath.
 
+O `BarrelNode` aceita um terceiro argumento opcional com o host do RMI Registry
+(por omissão `localhost`), necessário quando o Barrel corre numa máquina diferente
+da Gateway:
+
+```bat
+java -Djava.rmi.server.hostname=192.168.1.11 -cp "target/classes;target/dependency/*" BarrelNode 2 1099 192.168.1.10
+```
+
+O guia completo de execução em duas máquinas está em `docs/TESTES.md`.
+
 Se tiveres compilado pelo método alternativo (`javac`), usa `-cp "out;lib/*"`
 (Windows) ou `-cp "out:lib/*"` (Linux/macOS).
 
@@ -223,8 +233,16 @@ Cada Downloader entrega a página a **todas** as réplicas via `BarrelReceiver.d
 O retorno sem exceção funciona como ACK. Se uma réplica estiver em baixo, a página fica
 pendente numa fila por réplica e é retransmitida a cada 2 s até ser confirmada. A entrega
 é idempotente (`BarrelIndex.addPage` substitui a versão anterior do mesmo URL), pelo que
-duplicados e reenvios não corrompem o índice. Um Barrel que arranca pode obter o estado
-completo de outro através de `getSnapshot()`/`applySnapshot()`.
+duplicados e reenvios não corrompem o índice.
+
+No arranque, um Barrel vazio sincroniza-se automaticamente com uma réplica já
+registada: `StorageBarrelServer.syncFromExistingBarrel(registry)` procura os nomes
+`BarrelService_*`, obtém o primeiro snapshot com conteúdo e aplica-o localmente com
+`getSnapshot()`/`applySnapshot()`. O mecanismo é usado tanto por `StorageBarrelServer`
+como por `BarrelNode`, pelo que um Barrel reiniciado após uma avaria recupera o estado
+sem reprocessar a Web. Se o índice local já tiver páginas, a sincronização é ignorada
+para não sobrescrever dados. Os testes `BarrelSyncTest` (6) e `ReplicationTest` (3)
+cobrem este comportamento.
 
 ## 8. Gateway, failover e estatísticas (Elemento 2)
 
@@ -254,16 +272,27 @@ Downloaders nem de acesso à Internet depois de as dependências estarem em cach
 .\mvnw.cmd test
 ```
 
-Os testes ficam em `test/`, cada um cria um RMI Registry isolado num porto livre e um
-ficheiro de fila temporário, pelo que não interferem com uma instância real do Googol.
+A bateria tem **47 testes em 13 classes**. Cada teste cria um RMI Registry isolado
+num porto livre e um ficheiro de fila temporário, pelo que não interfere com uma
+instância real do Googol. Os testes cobrem:
 
-Cobre 21 testes: paginação 10/10/5, ordenação por in-links, conjunção de termos,
-normalização de pontuação, in-links, estatísticas e callbacks só perante alterações,
-submissão de um URL pelo mesmo stub RMI do cliente, indexação iterativa de todos os
-URLs descobertos a partir de uma raiz (com ciclos e links repetidos), persistência da
-fila, semântica at-least-once, failover com um Barrel caído e erro claro quando não há
-Barrels. O relatório de execução fica em
-`target/surefire-reports/`. A tabela completa está em `report/tables/testes.tex`.
+- requisitos funcionais: indexação de um URL submetido pelo cliente, indexação
+  iterativa/recursiva, conjunção de termos, ordenação por in-links, consulta de
+  in-links, estatísticas em tempo real e paginação de 10 em 10;
+- tolerância a falhas: réplicas idênticas, serviço com um só Barrel, recuperação
+  de estado após queda, round-robin, Downloaders em paralelo, reinício da Gateway
+  e entrega exatamente uma vez por URL;
+- extras e pontos obrigatórios: sincronização de um novo Barrel (X4), configuração
+  em `.properties` sem recompilar (M3) e limpeza do estado de teste (D5);
+- rastreabilidade: o `ChecklistTraceabilityTest` valida que
+  `docs/checklist-cobertura.tsv` cobre os 34 pontos da checklist e que todas as
+  referências `Classe#metodo` e ficheiros `DOC` existem.
+
+O relatório de execução fica em `target/surefire-reports/`. O tutorial completo
+(correr um teste, interpretar resultados, acrescentar testes e executar os
+procedimentos manuais da defesa) está em `docs/TESTES.md`; a cobertura ponto a
+ponto está em `docs/checklist-cobertura.md` e a tabela do relatório em
+`report/tables/testes.tex`.
 
 ## 10. Distribuição de tarefas
 
@@ -281,17 +310,19 @@ Ver `report/tables/distribuicao_tarefas.tex` e `report/main.pdf`.
 3. Reiniciar a Gateway e os Barrels.
 
 O índice dos Barrels é mantido em memória; para uma demonstração com dados novos,
-reiniciar os processos dos Barrels.
+reiniciar os processos dos Barrels. O teste `CleanStateTest` automatiza esta
+verificação: limpa o índice e a fila, confirma que não restam resultados e que o
+estado limpo sobrevive a um reinício da Gateway.
 
 ## 12. Limitações conhecidas
 
-- O índice dos Barrels é mantido em memória (a persistência em disco e a recuperação
-  automática de um Barrel reiniciado são responsabilidade do Elemento 1).
-- O arranque `BarrelNode` ainda não chama a sincronização por snapshot; o método existe
-  em `StorageBarrelServer`, mas os dois caminhos de arranque precisam de ser unificados.
-- Os comandos acima assumem Registry, Gateway e Barrels na mesma máquina. Para várias
-  máquinas é necessário configurar o host do Registry nos Barrels e, tipicamente,
-  `-Djava.rmi.server.hostname` (evolução do Elemento 1 / integração).
+- O índice dos Barrels é mantido em memória. Um Barrel reiniciado recupera o estado
+  de uma réplica existente por snapshot (X4), mas não existe persistência local em
+  disco para o caso de nenhuma réplica estar disponível.
+- Os comandos da secção 4 assumem Registry, Gateway e Barrels na mesma máquina. Para
+  várias máquinas, o `BarrelNode` aceita o host do Registry como terceiro argumento e
+  deve definir-se `-Djava.rmi.server.hostname` nas máquinas que exportam objetos RMI
+  (procedimento completo em `docs/TESTES.md`).
 - O URL de uma página que falhe definitivamente é confirmado (`ack`) e não é retentado
   indefinidamente; apenas falhas de processo são recuperadas pelo timeout.
 - A exploração segue todos os links `http(s)` alcançáveis, sem limite de profundidade

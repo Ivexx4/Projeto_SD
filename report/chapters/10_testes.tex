@@ -2,17 +2,48 @@
 
 \section{Metodologia}
 
-Os testes da componente RPC/RMI (Elemento 2) são executáveis de forma autónoma
-(\texttt{mvnw test}, JUnit~5) e não dependem dos Downloaders nem de acesso à
-Internet. A bateria cria um RMI Registry temporário, dois \emph{Storage Barrels} em
-memória povoados com dados sintéticos e uma Gateway com ficheiro de fila temporário.
-A queda de um Barrel é simulada com \texttt{UnicastRemoteObject.unexportObject} e
-remoção do nome no Registry, reproduzindo uma avaria abrupta. Inclui ainda um teste
-de integração que submete um URL pelo mesmo stub RMI usado pelo cliente, cobrindo a
-validação, a normalização, a entrega ao Downloader e a confirmação com \texttt{ack}.
-Um segundo teste de integração sobe um site HTTP local com quatro páginas
-interligadas (incluindo ciclos, links repetidos e um esquema não suportado) e confirma
-que o Downloader indexa iterativamente todos os URLs alcançáveis a partir da raiz,
-deixando a fila vazia.
+A bateria automatizada é executável de forma autónoma com \texttt{mvnw test}
+(JUnit~5) e não depende dos Downloaders em produção nem de acesso à Internet. Tem
+\textbf{47 testes em 13 classes}, todos executados pela mesma bateria. Cada classe
+cria um RMI Registry temporário num porto livre e um ficheiro de fila temporário,
+pelo que os testes são independentes entre si e não interferem com uma instância
+real do Googol. Os objetos remotos são desexportados e os ficheiros temporários
+apagados no fim de cada teste.
+
+A infraestrutura comum (\texttt{GatewayTestSupport}) oferece um Registry isolado,
+métodos para arrancar Barrels e a Gateway, simulação de queda de um Barrel com
+\texttt{UnicastRemoteObject.unexportObject} e remoção do nome no Registry, e uma
+espera assíncrona com tempo limite. A bateria cobre:
+
+\begin{itemize}
+    \item \textbf{Requisitos funcionais} -- submissão de um URL pelo mesmo stub RMI
+          usado pelo cliente, indexação iterativa/recursiva a partir de uma raiz,
+          conjunção de termos, ordenação por in-links, consulta de ligações de
+          entrada, estatísticas em tempo real e paginação de 10 em 10;
+    \item \textbf{Tolerância a falhas} -- índice idêntico nas réplicas,
+          funcionamento com um só Barrel, recuperação de estado após uma queda,
+          \emph{round-robin}, Downloaders em paralelo, reinício da Gateway,
+          \emph{callbacks} inalcançáveis e entrega exatamente uma vez por URL;
+    \item \textbf{Sincronização de réplicas} -- um novo Barrel copia o snapshot de
+          uma réplica existente e um Barrel reiniciado recupera o estado sem
+          reprocessar a Web; um índice local com conteúdo nunca é sobrescrito;
+    \item \textbf{Integração ponta a ponta} -- um site HTTP local é servido com
+          \texttt{HttpServer}, um Downloader real descarrega e analisa as páginas,
+          o \emph{reliable multicast} entrega-as a dois Barrels e a Gateway passa a
+          devolvê-las nas pesquisas;
+    \item \textbf{Pontos obrigatórios} -- leitura de todas as chaves de
+          \texttt{googol.properties} sem recompilar, valores por omissão para
+          chaves ausentes e limpeza do índice e da fila antes da defesa;
+    \item \textbf{Rastreabilidade} -- o \texttt{ChecklistTraceabilityTest} lê
+          \texttt{docs/checklist-cobertura.tsv}, confirma que os 34 pontos da
+          checklist existem uma só vez e valida por reflexão que cada referência
+          \texttt{Classe\#metodo} corresponde a um método anotado com
+          \texttt{@Test}; as referências documentais têm de apontar para ficheiros
+          existentes e não vazios.
+\end{itemize}
+
+A tabela da secção seguinte resume os testes e o resultado da execução. O tutorial
+passo a passo para correr, interpretar e acrescentar testes, bem como os
+procedimentos manuais da defesa em duas máquinas, está em \texttt{docs/TESTES.md}.
 
 \input{tables/testes}
