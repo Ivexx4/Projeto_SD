@@ -179,6 +179,44 @@ boolean aceite = gateway.indexUrl("https://example.com/noticia");
 O teste automático deste fluxo está em `UrlQueueTest` e submete o URL pelo mesmo
 stub RMI usado pelo cliente, verificando validação, normalização, entrega e `ack`.
 
+### Indexar iterativamente todos os URLs descobertos
+
+O crawler não recorre a recursão na pilha: a exploração é **iterativa** e baseada na
+fila da Gateway, produzindo um percurso em largura. Cada Downloader repete o ciclo
+`take → descarregar → indexar → enqueueAll` até a fila ficar vazia.
+
+1. Arrancar a Gateway, os Barrels e os Downloaders (secção 4).
+2. No cliente, escolher a opção `2` (**Indexar URL**) e indicar apenas o URL
+   **semente**, por exemplo `https://example.com/`.
+3. Um Downloader retira a semente com `take()`, descarrega a página com jsoup e
+   indexa-a nos Barrels.
+4. Para cada hiperligação `<a href="...">` encontrada, o Downloader:
+   - resolve o URL absoluto;
+   - remove o fragmento `#...`;
+   - mantém apenas esquemas `http://` ou `https://`;
+   - ignora links para o próprio URL e links já visitados;
+   - devolve os restantes à fila com `enqueueAll(...)`.
+5. A Gateway elimina duplicados pendentes e o conjunto `visited`, partilhado pelos
+   Downloaders, impede revisitas. Assim, ciclos entre páginas não provocam repetição
+   infinita e cada URL é indexado no máximo uma vez.
+6. O processo repete-se para os URLs entretanto descobertos. Quando a fila fica
+   vazia, os Downloaders entram em espera e voltam a trabalhar assim que surja um
+   novo URL.
+7. Para confirmar o resultado, pesquisar (opção `1`) termos que existam apenas numa
+   das páginas descobertas ou consultar as ligações de entrada (opção `3`).
+8. Parar e reiniciar os Downloaders ou a Gateway é seguro: URLs ainda sem `ack`
+   permanecem na fila persistente e são retomados automaticamente.
+
+> **Atenção:** a implementação atual segue todos os links `http(s)` alcançáveis, sem
+> limite de profundidade ou de domínio, e não consulta `robots.txt`. Em demonstrações,
+> usar uma semente controlada (por exemplo, um pequeno site local) e parar os
+> Downloaders quando se pretender limitar a exploração.
+
+O teste automático deste comportamento está em `RecursiveCrawlTest`: sobe um site
+HTTP local com quatro páginas interligadas (incluindo ciclos e um link repetido),
+arranca a Gateway, um Barrel, um Downloader e confirma que todas as páginas
+alcançáveis ficam indexadas e a fila termina vazia.
+
 ## 7. Replicação do índice e reliable multicast (Elemento 1)
 
 Cada Downloader entrega a página a **todas** as réplicas via `BarrelReceiver.deliver()`.
@@ -219,10 +257,12 @@ Downloaders nem de acesso à Internet depois de as dependências estarem em cach
 Os testes ficam em `test/`, cada um cria um RMI Registry isolado num porto livre e um
 ficheiro de fila temporário, pelo que não interferem com uma instância real do Googol.
 
-Cobre 20 testes: paginação 10/10/5, ordenação por in-links, conjunção de termos,
+Cobre 21 testes: paginação 10/10/5, ordenação por in-links, conjunção de termos,
 normalização de pontuação, in-links, estatísticas e callbacks só perante alterações,
-submissão de um URL pelo mesmo stub RMI do cliente, persistência da fila, semântica
-at-least-once, failover com um Barrel caído e erro claro quando não há Barrels. O relatório de execução fica em
+submissão de um URL pelo mesmo stub RMI do cliente, indexação iterativa de todos os
+URLs descobertos a partir de uma raiz (com ciclos e links repetidos), persistência da
+fila, semântica at-least-once, failover com um Barrel caído e erro claro quando não há
+Barrels. O relatório de execução fica em
 `target/surefire-reports/`. A tabela completa está em `report/tables/testes.tex`.
 
 ## 10. Distribuição de tarefas
@@ -254,3 +294,6 @@ reiniciar os processos dos Barrels.
   `-Djava.rmi.server.hostname` (evolução do Elemento 1 / integração).
 - O URL de uma página que falhe definitivamente é confirmado (`ack`) e não é retentado
   indefinidamente; apenas falhas de processo são recuperadas pelo timeout.
+- A exploração segue todos os links `http(s)` alcançáveis, sem limite de profundidade
+  ou de domínio e sem consulta de `robots.txt`; para demonstrações deve usar-se uma
+  semente controlada e parar os Downloaders quando necessário.

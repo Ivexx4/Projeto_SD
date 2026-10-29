@@ -10,5 +10,9 @@ A queda de um Barrel é simulada com \texttt{UnicastRemoteObject.unexportObject}
 remoção do nome no Registry, reproduzindo uma avaria abrupta. Inclui ainda um teste
 de integração que submete um URL pelo mesmo stub RMI usado pelo cliente, cobrindo a
 validação, a normalização, a entrega ao Downloader e a confirmação com \texttt{ack}.
+Um segundo teste de integração sobe um site HTTP local com quatro páginas
+interligadas (incluindo ciclos, links repetidos e um esquema não suportado) e confirma
+que o Downloader indexa iterativamente todos os URLs alcançáveis a partir da raiz,
+deixando a fila vazia.
 
 \input{tables/testes}
