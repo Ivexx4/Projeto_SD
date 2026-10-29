@@ -7,6 +7,8 @@ Os testes da componente RPC/RMI (Elemento 2) são executáveis de forma autónom
 Internet. A bateria cria um RMI Registry temporário, dois \emph{Storage Barrels} em
 memória povoados com dados sintéticos e uma Gateway com ficheiro de fila temporário.
 A queda de um Barrel é simulada com \texttt{UnicastRemoteObject.unexportObject} e
-remoção do nome no Registry, reproduzindo uma avaria abrupta.
+remoção do nome no Registry, reproduzindo uma avaria abrupta. Inclui ainda um teste
+de integração que submete um URL pelo mesmo stub RMI usado pelo cliente, cobrindo a
+validação, a normalização, a entrega ao Downloader e a confirmação com \texttt{ack}.
 
 \input{tables/testes}

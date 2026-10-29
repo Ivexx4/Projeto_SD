@@ -42,6 +42,27 @@ class UrlQueueTest extends GatewayTestSupport {
     }
 
     @Test
+    @DisplayName("URL introduzido pelo utilizador via cliente RMI é enfileirado e confirmado")
+    void urlIntroduzidoPeloUtilizadorViaRmi() throws Exception {
+        // O cliente real usa GatewayService (opção 2 do menu) e o Downloader usa
+        // UrlQueueService; ambos obtêm os respetivos stubs do mesmo Registry.
+        GatewayService client = (GatewayService) remote.lookup(GatewayServer.GATEWAY_NAME);
+        UrlQueueService downloader = (UrlQueueService) remote.lookup(GatewayServer.GATEWAY_NAME);
+        String submetido = "  https://Example.COM/noticia?id=7#topo  ";
+
+        assertFalse(client.indexUrl("ftp://invalido"), "O cliente recebe false para esquema não suportado");
+        assertTrue(client.indexUrl(submetido), "Um URL http(s) introduzido pelo utilizador deve ser aceite");
+        assertEquals(1, downloader.size(), "O URL introduzido pelo utilizador entra na fila");
+
+        String entregue = downloader.take();
+        assertEquals(submetido.trim(), entregue,
+                "O Downloader recebe o URL normalizado (sem espaços nas extremidades)");
+
+        downloader.ack(entregue);
+        assertEquals(0, downloader.size(), "Após o ack do Downloader o URL sai definitivamente da fila");
+    }
+
+    @Test
     @DisplayName("take() entrega o URL e retira-o da fila")
     void takeRemoveDaFila() throws Exception {
         gateway.indexUrl(URL);

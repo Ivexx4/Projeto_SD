@@ -145,6 +145,40 @@ Menu: `1` Pesquisar (`n`/`p` para páginas, `l <n>` para in-links do resultado n
 A pesquisa devolve páginas que contenham **todos** os termos, ordenadas por número
 de ligações recebidas (in-links), em grupos de 10.
 
+### Adicionar um novo URL introduzido pelo utilizador
+
+Pré-requisitos: Gateway, pelo menos um Storage Barrel e pelo menos um Downloader
+ativos, como na secção 4.
+
+1. Arrancar o cliente (`GoogolClient`) e escolher a opção `2` (**Indexar URL**).
+2. Introduzir um URL absoluto com esquema `http://` ou `https://`, por exemplo
+   `https://example.com/noticia`.
+3. O cliente invoca `GatewayService.indexUrl(url)` e apresenta:
+   - `URL enviado para indexação.` — o URL foi validado e colocado na fila;
+   - `URL inválido (deve utilizar o protocolo http:// ou https://).` — nada foi
+     enfileirado (ex.: `ftp://...` ou `sem-host`).
+4. A Gateway remove espaços nas extremidades e evita duplicados: submeter o mesmo
+   URL outra vez mantém apenas uma entrada pendente (operação idempotente).
+5. Um Downloader retira o URL com `take()`, descarrega e analisa a página, entrega-a
+   às réplicas dos Barrels e só então chama `ack(url)`, removendo-o da fila.
+6. Para confirmar que a página foi indexada, usar a opção `1` (pesquisar um termo
+   visível na página) ou a opção `3` (ligações para o URL).
+7. Se a Gateway ou o Downloader falhar antes do `ack`, o URL não se perde: é
+   restaurado no reinício da Gateway ou reenfileirado após
+   `queue.inflight.timeout.ms`.
+
+A chamada RMI equivalente, útil para scripts ou testes, é:
+
+```java
+GatewayService gateway = (GatewayService) LocateRegistry
+        .getRegistry(host, port)
+        .lookup(GatewayServer.GATEWAY_NAME);
+boolean aceite = gateway.indexUrl("https://example.com/noticia");
+```
+
+O teste automático deste fluxo está em `UrlQueueTest` e submete o URL pelo mesmo
+stub RMI usado pelo cliente, verificando validação, normalização, entrega e `ack`.
+
 ## 7. Replicação do índice e reliable multicast (Elemento 1)
 
 Cada Downloader entrega a página a **todas** as réplicas via `BarrelReceiver.deliver()`.
@@ -185,10 +219,10 @@ Downloaders nem de acesso à Internet depois de as dependências estarem em cach
 Os testes ficam em `test/`, cada um cria um RMI Registry isolado num porto livre e um
 ficheiro de fila temporário, pelo que não interferem com uma instância real do Googol.
 
-Cobre 19 testes: paginação 10/10/5, ordenação por in-links, conjunção de termos,
+Cobre 20 testes: paginação 10/10/5, ordenação por in-links, conjunção de termos,
 normalização de pontuação, in-links, estatísticas e callbacks só perante alterações,
-persistência da fila, semântica at-least-once, failover com um Barrel caído e erro claro
-quando não há Barrels. O relatório de execução fica em
+submissão de um URL pelo mesmo stub RMI do cliente, persistência da fila, semântica
+at-least-once, failover com um Barrel caído e erro claro quando não há Barrels. O relatório de execução fica em
 `target/surefire-reports/`. A tabela completa está em `report/tables/testes.tex`.
 
 ## 10. Distribuição de tarefas

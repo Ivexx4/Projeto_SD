@@ -122,13 +122,16 @@ abstract class GatewayTestSupport {
     }
 
     /**
-     * Cria a Gateway ligada ao Registry isolado deste teste.
+     * Cria a Gateway ligada ao Registry isolado deste teste e registra-a com o
+     * mesmo nome usado em produção, para que os testes possam obter o stub RMI
+     * exatamente como o cliente real o faz.
      *
      * @return a Gateway criada
-     * @throws RemoteException se a exportação RMI falhar
+     * @throws RemoteException se a exportação RMI ou o registo no Registry falharem
      */
     protected GatewayServer startGateway() throws RemoteException {
         gateway = new GatewayServer(remote, queueFile);
+        registry.rebind(GatewayServer.GATEWAY_NAME, gateway);
         return gateway;
     }
 
