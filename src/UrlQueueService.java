@@ -35,6 +35,18 @@ public interface UrlQueueService extends Remote {
     String take() throws RemoteException;
 
     /**
+     * Confirma que o URL retirado por {@link #take()} foi processado com sucesso.
+     * Só depois desta confirmação o URL é removido definitivamente do estado durável.
+     * Se o Downloader falhar antes do {@code ack}, o URL volta a ficar pendente
+     * (no arranque seguinte ou após o timeout de in-flight), garantindo semântica
+     * <em>at-least-once</em>.
+     *
+     * @param url URL já processado
+     * @throws RemoteException se ocorrer um erro na comunicação remota RMI
+     */
+    void ack(String url) throws RemoteException;
+
+    /**
      * Devolve o número atual de URLs aguardando processamento na fila.
      *
      * @return Tamanho atual da fila de URLs

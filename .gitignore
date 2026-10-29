@@ -1,5 +1,7 @@
 ### IntelliJ IDEA ###
 out/
+target/
+*.iml
 !**/src/main/**/out/
 !**/src/test/**/out/
 .kotlin
@@ -28,3 +30,16 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### LaTeX (artefactos de compilação do relatório) ###
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.fdb_latexmk
+report/*.fls
+report/*.lof
+report/*.log
+report/*.lot
+report/*.out
+report/*.synctex.gz
+report/*.toc

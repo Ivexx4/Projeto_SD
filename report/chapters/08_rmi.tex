@@ -4,7 +4,7 @@
 A comunicação distribuída apoia-se em quatro interfaces RMI principais:
 \begin{itemize}
     \item \texttt{GatewayService}: Ponto de entrada das operações do cliente;
-    \item \texttt{UrlQueueService}: Interface de gestão da fila de exploração pelos \emph{Downloaders};
+    \item \texttt{UrlQueueService}: Interface de gestão da fila de exploração pelos \emph{Downloaders}, com confirmação explícita (\texttt{ack}) do processamento de cada URL;
     \item \texttt{BarrelService}: Interface exposta pelos \emph{Storage Barrels};
     \item \texttt{StatsListener}: Interface de \emph{callback} para notificações do estado do sistema.
 \end{itemize}

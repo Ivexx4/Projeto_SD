@@ -9,6 +9,7 @@ import java.rmi.server.ExportException;
 import java.rmi.server.UnicastRemoteObject;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -38,10 +39,13 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     public static final String GATEWAY_NAME = "GatewayService";
     /** Nome padrão do ficheiro de persistência da fila de URLs. */
     public static final String DEFAULT_QUEUE_FILE = "urls_queue.dat";
-    private static final int PAGE_SIZE = 10;
-    private static final long CACHE_TTL_MS = 30_000;
-    private static final int CACHE_MAX = 200;
-    private static final int COMPACT_THRESHOLD = 200;
+
+    // Parâmetros lidos de googol.properties (ver GoogolConfig)
+    private final int pageSize;
+    private final long cacheTtlMs;
+    private final int cacheMax;
+    private final int compactThreshold;
+    private final long inFlightTimeoutMs;
 
     /**
      * Interface funcional interna para encapsular invocações remotas a um {@link BarrelService}.
@@ -65,23 +69,21 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     private final Map<String, Integer> sizes = new ConcurrentHashMap<>();
     private final Map<String, long[]> timing = new ConcurrentHashMap<>(); // barrel -> {nº pedidos, soma ms}
     private final Map<String, Integer> queryCounts = new ConcurrentHashMap<>();
-    private final Map<String, CacheEntry> cache = Collections.synchronizedMap(
-            new LinkedHashMap<>(16, 0.75f, true) {
-                @Override protected boolean removeEldestEntry(Map.Entry<String, CacheEntry> e) {
-                    return size() > CACHE_MAX;
-                }
-            });
+    private final Map<String, CacheEntry> cache;
     private final CopyOnWriteArrayList<StatsListener> listeners = new CopyOnWriteArrayList<>();
 
     // --- Estruturas da fila de URLs resiliente com persistência em disco ---
     private final Object queueLock = new Object();
-    private final Queue<String> urlQueue = new LinkedList<>();
-    private final Set<String> queued = new HashSet<>();
+    private final Queue<String> urlQueue = new LinkedList<>();       // pendentes para entrega
+    private final Set<String> queued = new HashSet<>();              // pendentes + em processamento
+    private final Map<String, Long> inFlight = new HashMap<>();      // URL -> instante do take()
     private final File queueFile;
     private BufferedWriter queueWriter;
     private int logOpsCount = 0;
 
     private final AtomicInteger roundRobin = new AtomicInteger();
+    private final AtomicBoolean notifyScheduled = new AtomicBoolean();
+    private final AtomicBoolean closed = new AtomicBoolean();
     private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "gateway-monitor");
         t.setDaemon(true);
@@ -96,7 +98,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
      * @throws RemoteException se ocorrer um erro durante a exportação RMI do objeto
      */
     public GatewayServer(Registry registry) throws RemoteException {
-        this(registry, new File(DEFAULT_QUEUE_FILE));
+        this(registry, new File(GoogolConfig.get("queue.file", DEFAULT_QUEUE_FILE)));
     }
 
     /**
@@ -111,6 +113,18 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
         super();
         this.registry = registry;
         this.queueFile = queueFile;
+
+        this.pageSize = Math.max(1, GoogolConfig.getInt("search.page.size", 10));
+        this.cacheTtlMs = Math.max(0, GoogolConfig.getLong("cache.ttl.ms", 30_000));
+        this.cacheMax = Math.max(1, GoogolConfig.getInt("cache.max.entries", 200));
+        this.compactThreshold = Math.max(1, GoogolConfig.getInt("queue.compact.threshold", 200));
+        this.inFlightTimeoutMs = Math.max(1_000, GoogolConfig.getLong("queue.inflight.timeout.ms", 120_000));
+
+        this.cache = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
+            @Override protected boolean removeEldestEntry(Map.Entry<String, CacheEntry> e) {
+                return size() > GatewayServer.this.cacheMax;
+            }
+        });
 
         loadQueueFromDisk();
         refreshBarrels();
@@ -132,7 +146,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     @Override
     public SearchPage search(String query, int page) throws RemoteException {
         String[] terms = normalize(query);
-        if (terms.length == 0) return new SearchPage(new ArrayList<>(), 0, PAGE_SIZE, 0);
+        if (terms.length == 0) return new SearchPage(new ArrayList<>(), 0, pageSize, 0);
         if (page < 0) page = 0;
         String key = String.join(" ", terms);
 
@@ -148,12 +162,12 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
         if (all == null) {
             all = withFailover(b -> b.search(terms), true);
             if (!all.isEmpty())
-                cache.put(key, new CacheEntry(all, System.currentTimeMillis() + CACHE_TTL_MS));
+                cache.put(key, new CacheEntry(all, System.currentTimeMillis() + cacheTtlMs));
         }
 
-        int from = Math.min(page * PAGE_SIZE, all.size());
-        int to = Math.min(from + PAGE_SIZE, all.size());
-        return new SearchPage(all.subList(from, to), page, PAGE_SIZE, all.size());
+        int from = Math.min(page * pageSize, all.size());
+        int to = Math.min(from + pageSize, all.size());
+        return new SearchPage(all.subList(from, to), page, pageSize, all.size());
     }
 
     /**
@@ -165,15 +179,19 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     }
 
     /**
-     * Normaliza a string de pesquisa, convertendo para minúsculas e dividindo por espaços em branco.
+     * Normaliza a string de pesquisa, convertendo para minúsculas e separando em palavras
+     * (letras/números), descartando pontuação — a mesma tokenização usada pelo Downloader.
      *
      * @param query String bruta com os termos de pesquisa
-     * @return Array de palavras normalizadas (sem espaços vazios)
+     * @return Array de palavras normalizadas (sem entradas vazias)
      */
     private static String[] normalize(String query) {
         if (query == null) return new String[0];
         String q = query.trim().toLowerCase();
-        return q.isEmpty() ? new String[0] : q.split("\\s+");
+        if (q.isEmpty()) return new String[0];
+        // Mesma tokenização usada pelo Downloader: letras/números, ignorando pontuação.
+        String[] raw = q.split("[^\\p{L}\\p{N}]+");
+        return Arrays.stream(raw).filter(s -> !s.isEmpty()).toArray(String[]::new);
     }
 
     // ------------------------------------------------------------------ failover e balanceamento
@@ -310,17 +328,18 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     /**
      * {@inheritDoc}
      * <p>
-     * Garante adição atómica em memória e persistência síncrona no log em disco.
+     * Valida o URL, garante adição atómica em memória e persistência síncrona no log em disco.
      * </p>
      */
     @Override
     public void enqueue(String url) throws RemoteException {
-        if (url == null || url.isBlank()) return;
+        if (!validUrl(url)) return;
         String clean = url.trim();
         synchronized (queueLock) {
             if (queued.add(clean)) {
                 urlQueue.add(clean);
                 appendLogEntry("+ " + clean);
+                afterLogWriteLocked();
             }
         }
     }
@@ -328,45 +347,58 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     /**
      * {@inheritDoc}
      * <p>
-     * Garante adição atómica em lote e persistência no log em disco.
+     * Valida cada URL, garante adição atómica em lote e persistência no log em disco.
      * </p>
      */
     @Override
     public void enqueueAll(List<String> urls) throws RemoteException {
         if (urls == null || urls.isEmpty()) return;
         synchronized (queueLock) {
+            boolean added = false;
             for (String u : urls) {
-                if (u != null && !u.isBlank()) {
-                    String clean = u.trim();
-                    if (queued.add(clean)) {
-                        urlQueue.add(clean);
-                        appendLogEntry("+ " + clean);
-                    }
+                if (!validUrl(u)) continue;
+                String clean = u.trim();
+                if (queued.add(clean)) {
+                    urlQueue.add(clean);
+                    appendLogEntry("+ " + clean);
+                    added = true;
                 }
             }
+            if (added) afterLogWriteLocked();
         }
     }
 
     /**
      * {@inheritDoc}
      * <p>
-     * Retira o próximo URL de forma thread-safe e regista a remoção no log de persistência.
-     * Dispara compactação periódica do log quando o limiar de operações é atingido.
+     * Retira o próximo URL e marca-o como "em processamento" (in-flight), sem o remover
+     * do estado durável. A remoção definitiva só acontece em {@link #ack(String)}.
+     * Assim, se o Downloader ou a Gateway falharem a meio, o URL não se perde: é
+     * restaurado no arranque ou reenfileirado após {@code queue.inflight.timeout.ms}.
      * </p>
      */
     @Override
     public String take() throws RemoteException {
         synchronized (queueLock) {
+            requeueExpiredLocked();
             String u = urlQueue.poll();
-            if (u != null) {
-                queued.remove(u);
-                appendLogEntry("- " + u);
-                logOpsCount++;
-                if (logOpsCount >= COMPACT_THRESHOLD) {
-                    compactLogLocked();
-                }
-            }
+            if (u != null) inFlight.put(u, System.currentTimeMillis());
             return u;
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void ack(String url) throws RemoteException {
+        if (url == null) return;
+        String clean = url.trim();
+        synchronized (queueLock) {
+            if (inFlight.remove(clean) == null) return; // já confirmado/re-enfileirado
+            queued.remove(clean);
+            appendLogEntry("- " + clean);
+            afterLogWriteLocked();
         }
     }
 
@@ -381,8 +413,35 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     }
 
     /**
+     * Reenfileira URLs cujo processamento excedeu o tempo limite (Downloader morto/lento).
+     * Deve ser chamado com {@link #queueLock} adquirido.
+     */
+    private void requeueExpiredLocked() {
+        if (inFlight.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        Iterator<Map.Entry<String, Long>> it = inFlight.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, Long> e = it.next();
+            if (now - e.getValue() >= inFlightTimeoutMs) {
+                it.remove();
+                urlQueue.add(e.getKey()); // 'queued' mantém-se: continua por confirmar
+            }
+        }
+    }
+
+    /**
+     * Regista uma operação de escrita no log e dispara compactação quando o limiar é atingido.
+     * Deve ser chamado com {@link #queueLock} adquirido.
+     */
+    private void afterLogWriteLocked() {
+        logOpsCount++;
+        if (logOpsCount >= compactThreshold) compactLogLocked(true);
+    }
+
+    /**
      * Carrega os URLs pendentes a partir do ficheiro de persistência no arranque.
-     * Executa automaticamente uma compactação para manter o ficheiro limpo.
+     * Qualquer URL que estivesse in-flight quando a Gateway caiu volta a ficar pendente
+     * (semântica at-least-once). Executa automaticamente uma compactação.
      */
     private void loadQueueFromDisk() {
         synchronized (queueLock) {
@@ -415,7 +474,8 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
                     System.err.println("Aviso ao ler ficheiro de persistência da fila: " + e.getMessage());
                 }
             }
-            compactLogLocked();
+            inFlight.clear();
+            compactLogLocked(true);
         }
     }
 
@@ -468,10 +528,13 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     }
 
     /**
-     * Compacta o ficheiro de log em disco, reescrevendo unicamente os URLs pendentes atuais.
+     * Compacta o ficheiro de log em disco, reescrevendo unicamente os URLs ainda por confirmar
+     * (pendentes + in-flight), preservando o estado mesmo perante um crash.
      * Deve ser chamado sempre com o lock {@link #queueLock} adquirido.
+     *
+     * @param reopen se true, reabre o escritor em modo append no fim
      */
-    private void compactLogLocked() {
+    private void compactLogLocked(boolean reopen) {
         closeWriterLocked();
         try {
             File parent = queueFile.getParentFile();
@@ -480,7 +543,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
                 parent.mkdirs();
             }
             try (BufferedWriter bw = new BufferedWriter(new FileWriter(queueFile, StandardCharsets.UTF_8, false))) {
-                for (String url : urlQueue) {
+                for (String url : queued) {
                     bw.write("+ " + url);
                     bw.newLine();
                 }
@@ -490,7 +553,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
         } catch (IOException e) {
             System.err.println("Aviso ao compactar ficheiro da fila de URLs: " + e.getMessage());
         } finally {
-            openWriterLocked();
+            if (reopen) openWriterLocked();
         }
     }
 
@@ -499,8 +562,9 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
      */
     @Override
     public void close() {
+        if (!closed.compareAndSet(false, true)) return; // idempotente: shutdown hook + chamada explícita
         synchronized (queueLock) {
-            compactLogLocked();
+            compactLogLocked(false);
             closeWriterLocked();
         }
         executor.shutdownNow();
@@ -577,25 +641,43 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     }
 
     /**
-     * Agenda assincronamente no executor a notificação aos listeners se houver alterações nas estatísticas.
+     * Agenda assincronamente no executor a notificação aos listeners se houver alterações
+     * nas estatísticas. As notificações são coalescidas: enquanto uma está agendada/em curso,
+     * pedidos adicionais não acumulam tarefas no executor.
      */
     private void scheduleNotify() {
-        executor.execute(this::notifyIfChanged);
+        if (!notifyScheduled.compareAndSet(false, true)) return;
+        try {
+            executor.execute(() -> {
+                notifyScheduled.set(false);
+                notifyIfChanged();
+            });
+        } catch (RejectedExecutionException e) {
+            notifyScheduled.set(false); // Gateway em encerramento
+        }
     }
 
     /**
      * Notifica todos os listeners registados via callback RMI estritamente quando o estado das estatísticas mudar.
      * <p>
-     * Se um listener estiver inalcançável (RemoteException), é removido de imediato da lista de subscritores
-     * sem bloquear nem lançar exceções para os restantes listeners.
+     * O cálculo e a atualização de {@code lastStats} são feitos sob o monitor da Gateway, mas as
+     * chamadas remotas são efetuadas fora do lock (sobre uma cópia da lista de subscritores), para
+     * que um cliente lento não bloqueie as pesquisas nem o monitor.
+     * Se um listener estiver inalcançável (RemoteException), é removido de imediato sem bloquear
+     * nem lançar exceções para os restantes listeners.
      * </p>
      */
-    private synchronized void notifyIfChanged() {
-        SystemStats s = computeStats();
-        if (s.equals(lastStats)) return; // Notifica apenas perante mudanças reais
-        lastStats = s;
+    private void notifyIfChanged() {
+        SystemStats s;
+        List<StatsListener> snapshot;
+        synchronized (this) {
+            s = computeStats();
+            if (s.equals(lastStats)) return; // Notifica apenas perante mudanças reais
+            lastStats = s;
+            snapshot = new ArrayList<>(listeners);
+        }
 
-        for (StatsListener l : listeners) {
+        for (StatsListener l : snapshot) {
             try {
                 l.onStatsChanged(s);
             } catch (RemoteException e) {
@@ -648,7 +730,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
      */
     @SuppressWarnings("CallToPrintStackTrace")
     public static void main(String[] args) {
-        int port = args.length > 0 ? Integer.parseInt(args[0]) : 1099;
+        int port = args.length > 0 ? Integer.parseInt(args[0]) : GoogolConfig.getInt("registry.port", 1099);
         try {
             Registry localReg;
             try {

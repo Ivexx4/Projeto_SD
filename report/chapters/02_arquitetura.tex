@@ -12,12 +12,14 @@ O sistema \googol{} é um motor de pesquisa distribuído baseado numa arquitetur
 
 \section{Interfaces Remotas RMI}
 A comunicação entre componentes é totalmente realizada através de Java RMI, com interfaces bem definidas:
+\begingroup\sloppy
 \begin{description}
     \item[\texttt{GatewayService}] Exposta pela Gateway para os clientes. Disponibiliza: \texttt{search(query, page)} (pesquisa paginada de 10 em 10 resultados), \texttt{getIncomingLinks(url)}, \texttt{indexUrl(url)}, \texttt{getStats()} e os métodos de subscrição de estatísticas em tempo real (\texttt{registerStatsListener} / \texttt{unregisterStatsListener}).
     \item[\texttt{BarrelService}] Exposta por cada \emph{Storage Barrel} para a Gateway. Disponibiliza: \texttt{search(terms)}, \texttt{getIncomingLinks(url)}, \texttt{getIndexSize()}, \texttt{getBarrelStats()} e \texttt{ping()} (\emph{heartbeat}).
     \item[\texttt{StatsListener}] Interface de \emph{callback} para notificação assíncrona aos clientes quando ocorrem alterações reais nas métricas do sistema.
-    \item[\texttt{UrlQueueService}] Exposta pela Gateway para os \emph{Downloaders}, permitindo gerir a fila de exploração via \texttt{enqueue}, \texttt{enqueueAll}, \texttt{take} e \texttt{size}.
+    \item[\texttt{UrlQueueService}] Exposta pela Gateway para os \emph{Downloaders}, permitindo gerir a fila de exploração via \texttt{enqueue}, \texttt{enqueueAll}, \texttt{take}, \texttt{ack} e \texttt{size}; \texttt{ack} fecha o ciclo \emph{at-least-once} da fila.
 \end{description}
+\endgroup
 
 \section{Gateway}
 A Gateway atua como coordenador e não armazena o índice. As suas responsabilidades englobam:
@@ -29,10 +31,10 @@ Os Barrels registam-se no RMI Registry com o prefixo \texttt{BarrelService\_<id>
 Os pedidos à camada de indexação utilizam uma estratégia de \emph{round-robin} sobre a lista de Barrels ativos. Se ocorrer qualquer \texttt{RemoteException}, o Barrel em falha é removido imediatamente, reagendando-se a notificação de estatísticas e reenviando-se o pedido para o Barrel seguinte de forma transparente.
 
 \subsection{Cache de Pesquisas}
-Mantém uma cache \emph{LRU} com TTL de 30 segundos. Apenas a primeira consulta (\texttt{page == 0}) incrementa o contador de pesquisas populares. A paginação é efetuada sobre os resultados em cache ou obtidos via \emph{failover}.
+Mantém uma cache \emph{LRU} com TTL configurável (30 segundos por omissão). Apenas a primeira consulta (\texttt{page == 0}) incrementa o contador de pesquisas populares. A paginação é efetuada sobre os resultados em cache ou obtidos via \emph{failover}.
 
 \subsection{Fila de URLs Resiliente e Persistente}
-A Gateway incorpora a fila de URLs (\texttt{UrlQueueService}) com sincronização concorrente e persistência em disco em log (\texttt{urls\_queue.dat}). As operações de adição e remoção registam entradas (\texttt{+} e \texttt{-}). Periodicamente, ou no arranque, é efetuada a compactação do ficheiro, escrevendo unicamente os URLs pendentes.
+A Gateway incorpora a fila de URLs (\texttt{UrlQueueService}) com sincronização concorrente e persistência em disco em log (\texttt{urls\_queue.dat}). As adições registam entradas \texttt{+} e apenas a confirmação (\texttt{ack}) regista a remoção \texttt{-}; um URL retirado mas não confirmado é recuperado no arranque ou após o \emph{timeout} de \emph{in-flight}. Periodicamente, ou no arranque, é efetuada a compactação do ficheiro, escrevendo todos os URLs ainda por confirmar.
 
 \subsection{Estatísticas e Callbacks}
 A Gateway calcula o instantâneo global (\texttt{SystemStats}): \emph{top} 10 pesquisas, Barrels ativos com tamanho do índice e tempo médio de resposta (em décimas de segundo). Notificações são enviadas por \emph{callback} apenas perante alterações efetivas (\texttt{equals}).

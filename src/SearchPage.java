@@ -53,6 +53,13 @@ public class SearchPage implements Serializable {
     public int getTotalResults() { return totalResults; }
 
     /**
+     * Devolve o tamanho máximo de uma página de resultados.
+     *
+     * @return Número máximo de resultados por página
+     */
+    public int getPageSize() { return pageSize; }
+
+    /**
      * Calcula o número total de páginas disponíveis com base no tamanho de página configurado.
      *
      * @return Número total de páginas

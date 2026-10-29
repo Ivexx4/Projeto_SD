@@ -1,12 +1,44 @@
 \chapter{Mapeamento de Failover e Tolerância a Falhas}
 
-\section{Falhas na Camada de Barrels}
-A Gateway garante tolerância a falhas na comunicação com os Barrels através da função \texttt{withFailover}:
+\section{Falhas na camada de Barrels}
+
+A Gateway garante tolerância a falhas na comunicação com os Barrels através de
+\texttt{withFailover}:
+
+\begin{enumerate}
+    \item cada pedido escolhe um Barrel ativo por \emph{round-robin};
+    \item se a chamada lançar \texttt{RemoteException} (processo terminado, ligação
+          perdida, stub inválido), o Barrel é imediatamente removido dos mapas de
+          Barrels ativos e de tamanhos, e a notificação de estatísticas é reagendada;
+    \item o pedido é repetido no Barrel seguinte, de forma transparente para o cliente;
+    \item se todos os Barrels conhecidos falharem, a Gateway volta a consultar o RMI
+          Registry (\texttt{refreshBarrels}) e só no fim devolve
+          \texttt{RemoteException} ao cliente;
+    \item os resultados já obtidos podem continuar a ser servidos pela cache LRU,
+          pelo que uma queda não afeta pesquisas repetidas dentro do TTL.
+\end{enumerate}
+
+O teste automatizado cobre este fluxo: com o Barrel 1 removido abruptamente, pesquisas
+com termos novos continuam a ser servidas pelo Barrel 2 e o Barrel caído desaparece das
+estatísticas. Quando ambos os Barrels são removidos, a Gateway devolve uma exceção clara.
+
+\section{Falhas na Gateway e na fila de URLs}
+
+A fila implementa semântica \emph{at-least-once}. \texttt{take()} retira o URL da fila
+de pendentes e marca-o como \emph{in-flight}, mas mantém-no no estado durável. A remoção
+definitiva só ocorre com \texttt{ack(url)}, depois de o Downloader processar a página.
+Consequências:
+
 \begin{itemize}
-    \item As chamadas usam \emph{round-robin} sobre os Barrels ativos;
-    \item Se um Barrel lançar \texttt{RemoteException} durante a execução de um pedido, é imediatamente desregistado da lista de Barrels ativos e o pedido é reenviado de forma transparente para o próximo Barrel disponível;
-    \item Caso todos os Barrels conhecidos falhem, a Gateway consulta novamente o RMI Registry antes de retornar qualquer erro ao cliente.
+    \item se a Gateway reiniciar, o log (\texttt{urls\_queue.dat}) é relido e os URLs
+          pendentes ou não confirmados voltam a estar disponíveis;
+    \item se um Downloader morrer depois do \texttt{take()} e antes do \texttt{ack},
+          o URL é reenfileirado após \texttt{queue.inflight.timeout.ms};
+    \item a compactação do log escreve todos os URLs ainda por confirmar (pendentes e
+          \emph{in-flight}), preservando o estado mesmo perante um \emph{crash}.
 \end{itemize}
 
-\section{Falhas na Gateway e Persistência}
-A resiliência da Gateway é assegurada pela persistência da fila de URLs em disco. Se a Gateway for reiniciada, o ficheiro \texttt{urls\_queue.dat} é lido no arranque, restaurando os URLs pendentes. Os clientes recriam a ligação à Gateway automaticamente através do mecanismo de \emph{retry} e \emph{backoff} exponencial.
+O cliente RMI usa até 10 tentativas com \emph{backoff} exponencial (500~ms até 8~s) e
+reobtém o \emph{stub} no Registry, pelo que um reinício da Gateway não termina a sessão.
+A subscrição de estatísticas é enviada de imediato no registo e renovada apenas quando o
+estado muda; listeners inalcançáveis são removidos automaticamente.

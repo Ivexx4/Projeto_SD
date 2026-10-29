@@ -1,1 +1,12 @@
-\chapter{10 testes}
+\chapter{Testes e Validação}
+
+\section{Metodologia}
+
+Os testes da componente RPC/RMI (Elemento 2) são executáveis de forma autónoma
+(\texttt{mvnw test}, JUnit~5) e não dependem dos Downloaders nem de acesso à
+Internet. A bateria cria um RMI Registry temporário, dois \emph{Storage Barrels} em
+memória povoados com dados sintéticos e uma Gateway com ficheiro de fila temporário.
+A queda de um Barrel é simulada com \texttt{UnicastRemoteObject.unexportObject} e
+remoção do nome no Registry, reproduzindo uma avaria abrupta.
+
+\input{tables/testes}

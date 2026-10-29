@@ -105,6 +105,9 @@ public class Downloader implements Runnable {
             System.out.printf("[Downloader %d] %s (%d palavras, %d links)%n", id, url, words.size(), links.size());
         } catch (IOException | RuntimeException e) { // página inacessível, não-HTML, URL mal formado...
             System.err.println("[Downloader " + id + "] ignorado " + url + " (" + e.getClass().getSimpleName() + ")");
+        } finally {
+            // At-least-once: se este processo morrer antes daqui, a Gateway reenfileira o URL.
+            ack(url);
         }
     }
 
@@ -123,6 +126,23 @@ public class Downloader implements Runnable {
             }
         }
         System.err.println("[Downloader " + id + "] não foi possível devolver " + fresh.size() + " links à fila");
+    }
+
+    /**
+     * Confirma à Gateway que o URL foi processado. Se a confirmação falhar, o URL
+     * permanece em processamento e acaba por ser reenfileirado pelo timeout da fila.
+     */
+    private void ack(String url) {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            try {
+                queue().ack(url);
+                return;
+            } catch (RemoteException | NotBoundException e) {
+                queue = null;
+                pause(RECONNECT_MS);
+            }
+        }
+        System.err.println("[Downloader " + id + "] ack falhou para " + url + " (será reenfileirado pela Gateway)");
     }
 
     /** Obtém (e guarda) o stub da fila. A Gateway implementa também {@link UrlQueueService}. */

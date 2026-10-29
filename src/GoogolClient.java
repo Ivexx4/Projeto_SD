@@ -141,7 +141,7 @@ public class GoogolClient {
                 System.out.println("Sem resultados para os termos indicados.");
                 return;
             }
-            int n = p * 10 + 1;
+            int n = p * sp.getPageSize() + 1;
             for (SearchResult r : sp.getResults()) {
                 System.out.printf("%d. %s%n   %s%n   %s%n   (%d ligações recebidas)%n",
                         n++, r.getTitle(), r.getUrl(), r.getCitation(), r.getIncomingLinks());

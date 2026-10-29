@@ -1,1 +1,28 @@
-\chapter{11 resultados}
+\chapter{Resultados e Distribuição de Tarefas}
+
+\section{Resultados da componente RPC/RMI}
+
+A bateria automática do Elemento 2 (JUnit~5, \texttt{mvnw test}) executou
+\textbf{19 testes com 0 falhas} num ambiente Windows com Java 23. Os resultados confirmam:
+
+\begin{itemize}
+    \item paginação de 25 resultados em 10/10/5, com \texttt{hasNext}/\texttt{hasPrevious}
+          corretos e tamanho de página configurável;
+    \item ordenação decrescente por in-links e consulta de 24 páginas que apontam para
+          \texttt{pagina001};
+    \item conjunção de termos e normalização de maiúsculas/pontuação na pesquisa;
+    \item estatísticas com os dois Barrels, top de pesquisas e tempo médio por Barrel,
+          com callbacks apenas quando o estado muda;
+    \item fila persistente entre reinícios e semântica \emph{at-least-once}: um URL
+          retirado sem \texttt{ack} volta a ficar pendente no arranque seguinte;
+    \item failover transparente com um Barrel caído e \texttt{RemoteException} clara
+          quando não existe nenhum Barrel disponível.
+\end{itemize}
+
+A recuperação total após reinício de um Barrel e os testes de multicast/Downloaders
+dependem da componente do Elemento 1 e estão assinalados como pendentes na
+Tabela~\ref{tab:testes}.
+
+\section{Distribuição de Tarefas}
+
+\input{tables/distribuicao_tarefas}

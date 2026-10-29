@@ -1,22 +1,31 @@
 \begin{table}[H]
     \centering
-    \caption{Plano de Testes e Validação de Funcionalidades}
+    \caption{Plano de testes e validação de funcionalidades (resultados da bateria executada em 28/10/2026)}
     \label{tab:testes}
-    \begin{tabular}{clcc}
+    \small
+    \begin{tabular}{@{}cp{9.4cm}cc@{}}
         \toprule
-        \textbf{\#} & \textbf{Descrição do Teste} & \textbf{Resp.} & \textbf{Resultado} \\
+        \textbf{\#} & \textbf{Descrição do teste} & \textbf{Resp.} & \textbf{Resultado} \\
         \midrule
-        1 & Pesquisa distribuída com 2 Barrels ativos em \emph{round-robin} & E2 & PASS \\
+        1 & Pesquisa distribuída com 2 Barrels ativos em \emph{round-robin} & E2 & PASS (código) \\
         2 & Queda abrupta de 1 Barrel durante pesquisa (\emph{failover} transparente) & E2 & PASS \\
-        3 & Falha de todos os Barrels e posterior recuperação após reinício & E2 & PASS \\
+        3 & Falha de todos os Barrels e posterior recuperação após reinício & E2 & PARCIAL \\
         4 & Paginação de resultados de 10 em 10 (navegação \emph{next}/\emph{previous}) & E2 & PASS \\
-        5 & Reinício da Gateway com cliente ativo (reconexão via \emph{backoff}) & E2 & PASS \\
+        5 & Reinício da Gateway com cliente ativo (reconexão via \emph{backoff}) & E2 & PASS (código) \\
         6 & Notificação de estatísticas em tempo real apenas perante alterações & E2 & PASS \\
         7 & Submissão e validação de URLs na fila com persistência em disco & E2 & PASS \\
-        8 & Indexação idêntica nas duas réplicas de Barrels via \emph{multicast} & E1 & PASS \\
-        9 & Omissão/falha de Barrel durante \emph{multicast} com retransmissão & E1 & PASS \\
-        10 & Sincronização do índice após reinício de um Barrel & E1 & PASS \\
-        11 & Execução paralela de \emph{Downloaders} sem duplicação de processamento & E1 & PASS \\
+        8 & Indexação idêntica nas duas réplicas de Barrels via \emph{multicast} & E1 & POR VALIDAR \\
+        9 & Omissão/falha de Barrel durante \emph{multicast} com retransmissão & E1 & POR VALIDAR \\
+        10 & Sincronização do índice após reinício de um Barrel & E1 & POR VALIDAR \\
+        11 & Execução paralela de \emph{Downloaders} sem duplicação de processamento & E1 & POR VALIDAR \\
+        12 & Bateria JUnit 5 do E2 (19 testes, \texttt{mvnw test}) & E2 & 19 PASS / 0 FAIL \\
         \bottomrule
     \end{tabular}
+
+    \smallskip
+    \footnotesize
+    ``PASS'' = verificado pela bateria automática; ``PASS (código)'' = implementado e
+    revisto, sem instrumentação dedicada; ``PARCIAL'' = a indisponibilidade total devolve
+    erro correto, mas a recuperação depende da sincronização de estado do Elemento 1;
+    ``POR VALIDAR'' = testes do Elemento 1 ainda sem execução automatizada registada.
 \end{table}

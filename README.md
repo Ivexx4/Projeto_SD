@@ -1,40 +1,222 @@
 # Googol – Motor de pesquisa (Meta 1)
-Sistemas Distribuídos 2026/27 · Grupo: Gonçalo Lopes (2024________) e Ivo Rosa (2024209219)
+
+Sistemas Distribuídos 2026/27 · Gonçalo Lopes (2024________) e Ivo Rosa (2024209219)
 
 ## 1. Arquitetura e organização do código
-Programas: **Gateway** (`GatewayServer`), **Storage Barrels** (`StorageBarrelServer`), **Downloaders** (*E1: classe*), **Cliente** (`GoogolClient`). A fila de URLs está na Gateway. Tabela de ficheiros e responsabilidades: ver `RELATORIO.md` §1.2.
 
-## 2. Requisitos e compilação
-- Java 17+ *(confirmar versão usada)*; biblioteca **jsoup** (*E1: nome do JAR e onde colocar, p. ex. `lib/jsoup-x.y.z.jar`*).
+Quatro programas, comunicando por Java RMI:
+
+| Componente | Classe(s) | Responsabilidade |
+|---|---|---|
+| RPC/RMI Gateway | `GatewayServer`, `GatewayService`, `UrlQueueService` | Ponto de entrada dos clientes; fila de URLs, cache LRU, round-robin, failover, estatísticas e callbacks |
+| Storage Barrel | `StorageBarrelServer`, `BarrelService`, `BarrelIndex`, `BarrelSnapshot` | Réplica do índice invertido e do grafo de ligações; pesquisa e in-links |
+| Recetor de multicast | `BarrelReceiver`, `BarrelReceiverServer`, `BarrelNode`, `ReliableMulticast` | Receção das páginas enviadas pelos Downloaders e sincronização por snapshot |
+| Downloader | `Downloader`, `DownloaderMain`, `PageData` | Descarga/análise HTML com jsoup, indexação e descoberta recursiva de URLs |
+| Cliente RMI | `GoogolClient`, `SearchPage`, `SearchResult`, `SystemStats`, `StatsListener` | Consola de pesquisa, indexação, in-links e estatísticas em tempo real |
+| Configuração | `GoogolConfig`, `googol.properties` | Parâmetros sem recompilação |
+
+O relatório detalhado está em `report/main.tex` (PDF em `report/main.pdf`).
+
+## 2. Requisitos
+
+- JDK 17 ou superior (testado com Java 23).
+- Ligação à Internet apenas na primeira compilação com Maven (para descarregar o Maven Wrapper, os plugins e o jsoup).
+- **Não é necessário instalar Maven nem configurar uma IDE**: o projeto inclui o Maven Wrapper (`mvnw`/`mvnw.cmd`).
+- RMI faz parte do JDK; não são necessárias outras dependências.
+
+## 3. Compilação (independente da IDE)
+
+O projeto é um projeto Maven standard: qualquer IDE (IntelliJ IDEA, Eclipse, VS Code,
+NetBeans, etc.) o reconhece ao abrir/importar o `pom.xml`. Não existem ficheiros de
+configuração específicos de uma IDE.
+
+Windows (cmd/PowerShell), na raiz do projeto:
+
+```bat
+.\mvnw.cmd clean package
 ```
-javac -cp "lib/*" *.java
+
+> No PowerShell o prefixo `.\` é obrigatório; `mvnw.cmd` sozinho não é executado
+> porque a diretoria atual não faz parte do `PATH`. No `cmd` ambos funcionam.
+
+Linux/macOS:
+
+```bash
+./mvnw clean package
 ```
-*(E1: ajustar o comando se houver pacotes/estrutura de pastas.)*
 
-## 3. Execução (por esta ordem, mesma máquina)
-1. Gateway (cria o RMI Registry): `java GatewayServer 1099`
-2. Barrels: `java -cp ".:lib/*" StorageBarrelServer 1 1099` e `... StorageBarrelServer 2 1099` *(E1: acrescentar argumentos do multicast)*
-3. Downloaders: *(E1: comando e nº de Downloaders)*
-4. Cliente: `java GoogolClient localhost 1099`
-(No Windows, usar `;` em vez de `:` no classpath.)
+O resultado fica em `target/`:
 
-## 4. Configuração
-Porto do Registry: 1099 (argumento). Nomes RMI: `GatewayService`, `BarrelService_<id>`. Tamanho de página: 10. TTL da cache: 30 s. *(E1: restantes parâmetros: nº de réplicas, timeouts, ficheiros de persistência.)*
+- `target/classes/` — classes compiladas;
+- `target/dependency/jsoup-1.18.3.jar` — dependências copiadas para execução;
+- `target/googol-1.0.0.jar` — JAR do projeto (sem `Main-Class`, porque há vários pontos de entrada).
 
-## 5. Utilização do cliente
-Menu: 1 Pesquisar (n/p para páginas, `l <n>` para ligações do resultado n) · 2 Indexar URL · 3 Ligações para uma página · 4 Estatísticas · 5 Estatísticas em tempo real (ENTER para sair).
+### Importar numa IDE
 
-## 6. Replicação do índice *(Elemento 1)*
-Resumo do reliable multicast e como arrancar/reiniciar réplicas. Detalhe em `RELATORIO.md` §2.
+- **IntelliJ IDEA:** `File → Open` e escolher `pom.xml` (ou a pasta do projeto) → *Open as Project*.
+- **Eclipse:** `File → Import → Maven → Existing Maven Projects` → escolher a pasta.
+- **VS Code:** instalar *Extension Pack for Java* e abrir a pasta; o `pom.xml` é detetado.
+- **NetBeans:** `File → Open Project` → escolher a pasta.
 
-## 7. RPC/RMI, failover e estatísticas *(Elemento 2)*
-Round-robin entre Barrels, failover automático na Gateway, retry no cliente, callbacks de estatísticas só quando há alterações. Detalhe em `RELATORIO.md` §3.
+A IDE passa a compilar e a resolver o jsoup automaticamente através do Maven.
 
-## 8. Distribuição de tarefas
-Ver `RELATORIO.md` §4.
+### Alternativa sem Maven (javac)
+
+Se não houver Maven nem Internet, o jsoup está incluído em `lib/jsoup-1.18.3.jar`.
+Nesse caso, compilar com o classpath explícito:
+
+```bat
+javac -cp "lib/*" -d out src/*.java
+```
+
+```bash
+javac -cp "lib/*" -d out $(find src -name '*.java')
+```
+
+O `-cp "lib/*"` não pode ser omitido: sem ele o `javac` falha com
+`package org.jsoup does not exist`, porque `Downloader` usa a biblioteca jsoup.
+
+## 4. Execução (tudo na mesma máquina)
+
+Depois de `.\mvnw.cmd clean package` (Windows) ou `./mvnw clean package`
+(Linux/macOS), por esta ordem, em terminais separados.
+
+Windows:
+
+```bat
+:: 1. Gateway (cria o RMI Registry)
+java -cp "target/classes;target/dependency/*" GatewayServer 1099
+
+:: 2. Storage Barrels (com recetor de multicast)
+java -cp "target/classes;target/dependency/*" BarrelNode 1 1099
+java -cp "target/classes;target/dependency/*" BarrelNode 2 1099
+
+:: 3. Downloaders (4 threads, réplicas 1 e 2)
+java -cp "target/classes;target/dependency/*" DownloaderMain localhost 1099 4 1,2
+
+:: 4. Cliente
+java -cp "target/classes;target/dependency/*" GoogolClient localhost 1099
+```
+
+Linux/macOS: trocar `;` por `:` no classpath.
+
+Se tiveres compilado pelo método alternativo (`javac`), usa `-cp "out;lib/*"`
+(Windows) ou `-cp "out:lib/*"` (Linux/macOS).
+
+Alternativamente, o Maven arranca qualquer ponto de entrada (sem IDE; `GatewayServer`
+é o `mainClass` por omissão):
+
+```bat
+.\mvnw.cmd exec:java
+.\mvnw.cmd exec:java -Dexec.mainClass=BarrelNode
+```
+
+Para testar a Gateway sem Downloaders, pode arrancar-se um Barrel isolado com dados
+sintéticos (25 páginas, termo comum `pesquisa`):
+
+```bat
+java -cp "target/classes;target/dependency/*" StorageBarrelServer 1 1099 25
+java -cp "target/classes;target/dependency/*" StorageBarrelServer 2 1099 25
+```
+
+## 5. Configuração (`googol.properties`)
+
+O ficheiro é lido da diretoria de trabalho. Pode indicar-se outro com
+`-Dgoogol.config=caminho/googol.properties`. Alterar valores não exige recompilação.
+
+| Chave | Omissão | Descrição |
+|---|---|---|
+| `registry.port` | `1099` | Porto do RMI Registry usado pela Gateway |
+| `search.page.size` | `10` | Resultados por página |
+| `cache.ttl.ms` | `30000` | Validade das entradas da cache LRU |
+| `cache.max.entries` | `200` | Número máximo de pesquisas em cache |
+| `queue.file` | `urls_queue.dat` | Log persistente da fila de URLs |
+| `queue.compact.threshold` | `200` | Operações de log antes de compactar |
+| `queue.inflight.timeout.ms` | `120000` | Tempo após o qual um URL sem `ack` é reenfileirado |
+| `barrel.replicas` | `1,2` | IDs das réplicas (Elemento 1) |
+| `downloader.threads` | `4` | Nº de Downloaders por omissão (Elemento 1) |
+
+## 6. Utilização do cliente
+
+Menu: `1` Pesquisar (`n`/`p` para páginas, `l <n>` para in-links do resultado n) ·
+`2` Indexar URL · `3` Ligações para uma página · `4` Estatísticas atuais ·
+`5` Estatísticas em tempo real (ENTER para sair) · `0` Sair.
+
+A pesquisa devolve páginas que contenham **todos** os termos, ordenadas por número
+de ligações recebidas (in-links), em grupos de 10.
+
+## 7. Replicação do índice e reliable multicast (Elemento 1)
+
+Cada Downloader entrega a página a **todas** as réplicas via `BarrelReceiver.deliver()`.
+O retorno sem exceção funciona como ACK. Se uma réplica estiver em baixo, a página fica
+pendente numa fila por réplica e é retransmitida a cada 2 s até ser confirmada. A entrega
+é idempotente (`BarrelIndex.addPage` substitui a versão anterior do mesmo URL), pelo que
+duplicados e reenvios não corrompem o índice. Um Barrel que arranca pode obter o estado
+completo de outro através de `getSnapshot()`/`applySnapshot()`.
+
+## 8. Gateway, failover e estatísticas (Elemento 2)
+
+- **Descoberta/balanceamento:** Barrels registados como `BarrelService_<id>` são
+  descobertos no Registry e validados por `ping()`; os pedidos são distribuídos em
+  round-robin.
+- **Failover:** qualquer `RemoteException` retira o Barrel da lista ativa e o pedido é
+  repetido noutro Barrel, sem o cliente ver a falha. Se todos falharem, a Gateway
+  redescobre o Registry e só depois devolve erro.
+- **Fila de URLs (at-least-once):** `take()` marca o URL como in-flight; `ack()` confirma
+  o processamento. Um URL retirado e não confirmado é restaurado no reinício ou
+  reenfileirado após `queue.inflight.timeout.ms`, pelo que uma falha de Downloader ou da
+  Gateway não o perde. O log é compactado periodicamente.
+- **Cache:** LRU com TTL configurável e limite de entradas.
+- **Estatísticas:** top 10 pesquisas, Barrels ativos com tamanho do índice e tempo médio
+  de resposta por Barrel (décimas de segundo). Os callbacks são enviados apenas quando o
+  estado muda e são removidos automaticamente os clientes inalcançáveis.
+- **Cliente:** até 10 tentativas com backoff exponencial (500 ms → 8 s) e reconexão
+  automática se a Gateway reiniciar.
 
 ## 9. Testes
-Ver tabela em `RELATORIO.md` §5.
 
-## 10. Limitações conhecidas
-Fila de URLs em memória (perde-se se a Gateway reiniciar); Registry e Barrels na mesma máquina; *(E1: persistência e outras)*.
+A bateria automatizada usa **JUnit 5** e é executada pelo Maven (não precisa de
+Downloaders nem de acesso à Internet depois de as dependências estarem em cache):
+
+```bat
+.\mvnw.cmd test
+```
+
+Os testes ficam em `test/`, cada um cria um RMI Registry isolado num porto livre e um
+ficheiro de fila temporário, pelo que não interferem com uma instância real do Googol.
+
+Cobre 19 testes: paginação 10/10/5, ordenação por in-links, conjunção de termos,
+normalização de pontuação, in-links, estatísticas e callbacks só perante alterações,
+persistência da fila, semântica at-least-once, failover com um Barrel caído e erro claro
+quando não há Barrels. O relatório de execução fica em
+`target/surefire-reports/`. A tabela completa está em `report/tables/testes.tex`.
+
+## 10. Distribuição de tarefas
+
+Ver `report/tables/distribuicao_tarefas.tex` e `report/main.pdf`.
+
+- **Elemento 1 (Gonçalo Lopes):** Downloaders, análise HTML com jsoup, reliable multicast
+  e recetores dos Barrels.
+- **Elemento 2 (Ivo Rosa):** Gateway RMI, fila persistente, cache, failover, estatísticas
+  com callbacks, cliente de consola e testes autónomos da sua componente.
+
+## 11. Começar com estado limpo
+
+1. Parar Gateway, Barrels, Downloaders e clientes.
+2. Apagar o log da fila (`urls_queue.dat` por omissão).
+3. Reiniciar a Gateway e os Barrels.
+
+O índice dos Barrels é mantido em memória; para uma demonstração com dados novos,
+reiniciar os processos dos Barrels.
+
+## 12. Limitações conhecidas
+
+- O índice dos Barrels é mantido em memória (a persistência em disco e a recuperação
+  automática de um Barrel reiniciado são responsabilidade do Elemento 1).
+- O arranque `BarrelNode` ainda não chama a sincronização por snapshot; o método existe
+  em `StorageBarrelServer`, mas os dois caminhos de arranque precisam de ser unificados.
+- Os comandos acima assumem Registry, Gateway e Barrels na mesma máquina. Para várias
+  máquinas é necessário configurar o host do Registry nos Barrels e, tipicamente,
+  `-Djava.rmi.server.hostname` (evolução do Elemento 1 / integração).
+- O URL de uma página que falhe definitivamente é confirmado (`ack`) e não é retentado
+  indefinidamente; apenas falhas de processo são recuperadas pelo timeout.
