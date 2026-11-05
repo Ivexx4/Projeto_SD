@@ -289,41 +289,48 @@ Este procedimento cobre M2 (execução distribuída) e D2–D4. As máquinas tê
 estar na mesma rede e conseguir contactar-se. Substitua os IPs pelos reais.
 Em cada máquina, iniciar cada comando Java num terminal PowerShell separado.
 
-Suponha:
+Exemplo desta demonstração:
 
-- **Máquina 1 (Gateway):** `192.168.1.10`
-- **Máquina 2 (Barrel + cliente):** `192.168.1.11`
+- **Máquina 1 (Gateway + Barrels 1 e 3 + Downloader 1):** `172.20.10.3`
+- **Máquina 2 (Barrel 2 + Downloader 2 + cliente):** `172.20.10.2`
 
 Antes de arrancar, definir o mesmo valor secreto não vazio em
 `barrel.registration.token` no `googol.properties` das duas máquinas. O Barrel 2
 pede à Gateway que o registe no Registry local; o Registry RMI padrão não aceita
 `rebind` remoto.
 
-### Máquina 1 — Gateway + 1 Barrel + 1 Downloader
+### Máquina 1 — Gateway + Barrels 1 e 3 + Downloader 1 (`172.20.10.3`)
 
 ```powershell
 # 1. Gateway (cria o RMI Registry e fica à escuta em 1099)
-java -Djava.rmi.server.hostname=192.168.1.10 -cp "target/classes;target/dependency/*" GatewayServer 1099
+java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" GatewayServer 1099
 
 # 2. Barrel 1 (regista-se no Registry local da máquina 1)
-java -Djava.rmi.server.hostname=192.168.1.10 -cp "target/classes;target/dependency/*" BarrelNode 1 1099
+java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" BarrelNode 1 1099
 
-# 3. Downloader 1 (liga-se à Gateway da máquina 1)
-java -cp "target/classes;target/dependency/*" DownloaderMain 192.168.1.10 1099 1 1,2
+# 3. Barrel 3 (também fica no Registry local)
+java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" BarrelNode 3 1099
+
+# 4. Downloader 1 (liga-se à Gateway da máquina 1)
+java -cp "target/classes;target/dependency/*" DownloaderMain 172.20.10.3 1099 1 1,2,3 1
 ```
 
-### Máquina 2 — 1 Barrel + 1 Downloader + Cliente
+### Máquina 2 — Barrel 2 + Downloader 2 + Cliente (`172.20.10.2`)
 
 ```powershell
-# 1. Barrel 2: o terceiro argumento é o host do Registry (máquina 1)
-java -Djava.rmi.server.hostname=192.168.1.11 -cp "target/classes;target/dependency/*" BarrelNode 2 1099 192.168.1.10
+# 1. Barrel 2: anuncia o IP desta máquina e regista-se na Gateway da máquina 1
+java "-Djava.rmi.server.hostname=172.20.10.2" -cp "target/classes;target/dependency/*" BarrelNode 2 1099 172.20.10.3
 
-# 2. Downloader 2
-java -cp "target/classes;target/dependency/*" DownloaderMain 192.168.1.10 1099 1 1,2
+# 2. Downloader 2 (ID diferente do Downloader 1)
+java -cp "target/classes;target/dependency/*" DownloaderMain 172.20.10.3 1099 1 1,2,3 2
 
 # 3. Cliente
-java -cp "target/classes;target/dependency/*" GoogolClient 192.168.1.10 1099
+java -cp "target/classes;target/dependency/*" GoogolClient 172.20.10.3 1099
 ```
+
+Os IDs dos Barrels têm de constar em `barrel.replicas=1,2,3` nos dois
+`googol.properties`. O último argumento do `DownloaderMain` define o ID inicial:
+`1` no primeiro PC e `2` no segundo, distinguindo as mensagens nos terminais.
 
 Notas importantes:
 
@@ -343,11 +350,11 @@ Notas importantes:
 Na máquina 2:
 
 ```powershell
-ping 192.168.1.10
+ping 172.20.10.3
 ```
 
 No cliente, pesquise um termo e consulte as estatísticas (opção `4`): devem
-aparecer `BarrelService_1` e `BarrelService_2`.
+aparecer `BarrelService_1`, `BarrelService_2` e `BarrelService_3`.
 
 ---
 
@@ -358,15 +365,15 @@ Checklist dos pontos manuais (M1, M2, M5, D1–D5):
 - [ ] **D1** — Chegar 15 minutos antes e ligar as duas máquinas.
 - [ ] **D2** — Duas máquinas na mesma rede, com o projeto compilado
       (`.\mvnw.cmd clean package`) e os IPs confirmados.
-- [ ] **D3** — Máquina 1 com 1 Downloader, 1 Barrel e a Gateway (secção 8).
-- [ ] **D4** — Máquina 2 com 1 Downloader, 1 Barrel e o Cliente (secção 8).
+- [ ] **D3** — Máquina 1 com Gateway, Barrel 1 e Downloader 1 (secção 8).
+- [ ] **D4** — Máquina 2 com Barrel 2, Downloader 2 e Cliente (secção 8).
 - [ ] **D5** — Apagar os dados de teste antes da demonstração:
       1. parar Gateway, Barrels, Downloaders e clientes;
       2. apagar `urls_queue.dat` (ou o `queue.file` configurado);
       3. reiniciar a Gateway e os Barrels;
       4. confirmar no cliente que uma pesquisa devolve zero resultados.
 - [ ] **M1** — Pontualidade.
-- [ ] **M2** — Mostrar as duas máquinas a correr e as estatísticas com dois Barrels.
+- [ ] **M2** — Mostrar as duas máquinas a correr e as estatísticas com três Barrels.
 - [ ] **M5** — Código legível e documentado: abrir o Javadoc de uma classe e
       explicar a divisão de responsabilidades.
 

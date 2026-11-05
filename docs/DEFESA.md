@@ -66,13 +66,19 @@ java -cp "target/classes;target/dependency/*" BarrelNode 1 1099
 java -cp "target/classes;target/dependency/*" BarrelNode 2 1099
 ```
 
-**Terminal 4 — Downloaders**
+**Terminal 4 — terceiro Storage Barrel**
 
 ```powershell
-java -cp "target/classes;target/dependency/*" DownloaderMain localhost 1099 4 1,2
+java -cp "target/classes;target/dependency/*" BarrelNode 3 1099
 ```
 
-**Terminal 5 — cliente**
+**Terminal 5 — Downloaders**
+
+```powershell
+java -cp "target/classes;target/dependency/*" DownloaderMain localhost 1099 4 1,2,3
+```
+
+**Terminal 6 — cliente**
 
 ```powershell
 java -cp "target/classes;target/dependency/*" GoogolClient localhost 1099
@@ -100,8 +106,8 @@ controlado e parar os Downloaders com `Ctrl+C` quando a demonstração terminar.
 Substituir os endereços de exemplo abaixo pelos IPs reais da rede. Os exemplos
 assumem:
 
-- Máquina 1: Gateway e Barrel 1, IP `192.168.1.10`.
-- Máquina 2: Barrel 2 e cliente, IP `192.168.1.11`.
+- Máquina 1: Gateway, Barrels 1 e 3 e Downloader 1, IP `172.20.10.3`.
+- Máquina 2: Barrel 2, Downloader 2 e cliente, IP `172.20.10.2`.
 - Um Downloader em cada máquina.
 
 Copiar o projeto para ambas as máquinas e executar `.\mvnw.cmd clean package`
@@ -110,63 +116,79 @@ em cada uma antes da demonstração.
 Confirmar a conectividade a partir da Máquina 2:
 
 ```powershell
-ping 192.168.1.10
-Test-NetConnection 192.168.1.10 -Port 1099
+ping 172.20.10.3
+Test-NetConnection 172.20.10.3 -Port 1099
 ```
 
 A firewall tem de permitir a comunicação RMI entre as máquinas. Além do porto
 `1099`, o RMI pode usar portos dinâmicos.
 
-Antes de arrancar os processos, definir o mesmo valor secreto não vazio em
-`barrel.registration.token` no `googol.properties` das duas máquinas. A Gateway
-usa esse segredo para autorizar o registo remoto do Barrel 2 no Registry local.
+Antes de arrancar, confirmar em ambos os `googol.properties`:
 
-### Máquina 1 — IP `192.168.1.10`
+```properties
+barrel.replicas=1,2,3
+barrel.registration.token=<o mesmo segredo aleatório não vazio nas duas máquinas>
+```
+
+Gerar um segredo no PowerShell com
+`[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')`; copiar o
+resultado para os dois ficheiros sem o partilhar publicamente. A Gateway usa-o
+para autorizar o registo remoto do Barrel 2 no Registry local.
+
+### Máquina 1 — IP `172.20.10.3`
 
 Abrir terminais separados nesta ordem.
 
 **Terminal 1 — Gateway**
 
 ```powershell
-java "-Djava.rmi.server.hostname=192.168.1.10" -cp "target/classes;target/dependency/*" GatewayServer 1099
+java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" GatewayServer 1099
 ```
 
 **Terminal 2 — Barrel 1**
 
 ```powershell
-java "-Djava.rmi.server.hostname=192.168.1.10" -cp "target/classes;target/dependency/*" BarrelNode 1 1099
+java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" BarrelNode 1 1099
 ```
 
-**Terminal 3 — Downloader**
+**Terminal 3 — Barrel 3**
 
 ```powershell
-java -cp "target/classes;target/dependency/*" DownloaderMain 192.168.1.10 1099 1 1,2
+java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" BarrelNode 3 1099
 ```
 
-### Máquina 2 — IP `192.168.1.11`
+**Terminal 4 — Downloader 1**
+
+```powershell
+java -cp "target/classes;target/dependency/*" DownloaderMain 172.20.10.3 1099 1 1,2,3 1
+```
+
+### Máquina 2 — IP `172.20.10.2`
 
 Abrir terminais separados.
 
 **Terminal 1 — Barrel 2, registado na Gateway da Máquina 1**
 
 ```powershell
-java "-Djava.rmi.server.hostname=192.168.1.11" -cp "target/classes;target/dependency/*" BarrelNode 2 1099 192.168.1.10
+java "-Djava.rmi.server.hostname=172.20.10.2" -cp "target/classes;target/dependency/*" BarrelNode 2 1099 172.20.10.3
 ```
 
-**Terminal 2 — Downloader**
+**Terminal 2 — Downloader 2**
 
 ```powershell
-java -cp "target/classes;target/dependency/*" DownloaderMain 192.168.1.10 1099 1 1,2
+java -cp "target/classes;target/dependency/*" DownloaderMain 172.20.10.3 1099 1 1,2,3 2
 ```
 
 **Terminal 3 — cliente**
 
 ```powershell
-java -cp "target/classes;target/dependency/*" GoogolClient 192.168.1.10 1099
+java -cp "target/classes;target/dependency/*" GoogolClient 172.20.10.3 1099
 ```
 
 No cliente, usar as opções `1` e `4` para confirmar que a pesquisa funciona e
-que as estatísticas mostram os dois Barrels.
+que as estatísticas mostram os três Barrels. Os Downloaders aparecem como
+`Downloader 1` e `Downloader 2` nos respetivos terminais; o último argumento
+define o ID inicial de cada processo.
 
 ## 4. Demonstração de sincronização de um Barrel novo
 
@@ -183,7 +205,7 @@ ativo:
    ```
 
 4. Confirmar na consola do Barrel 2 a mensagem de sincronização automática.
-5. No cliente, escolher `4` e confirmar que os dois Barrels estão ativos; repetir
+5. No cliente, escolher `4` e confirmar que os três Barrels estão ativos; repetir
    uma pesquisa para verificar a disponibilidade dos resultados.
 
 Para fazer esta demonstração em duas máquinas, seguir a secção 3, mas adiar o
@@ -191,8 +213,9 @@ arranque do Barrel 2. Depois de indexar e confirmar uma página através do clie
 executar na Máquina 2:
 
 ```powershell
-java "-Djava.rmi.server.hostname=192.168.1.11" -cp "target/classes;target/dependency/*" BarrelNode 2 1099 192.168.1.10
+java "-Djava.rmi.server.hostname=172.20.10.2" -cp "target/classes;target/dependency/*" BarrelNode 2 1099 172.20.10.3
 ```
+
 
 ## 5. Começar com estado limpo
 

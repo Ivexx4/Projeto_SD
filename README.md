@@ -92,9 +92,10 @@ java -cp "target/classes;target/dependency/*" GatewayServer 1099
 # 2. Storage Barrels (com recetor de multicast)
 java -cp "target/classes;target/dependency/*" BarrelNode 1 1099
 java -cp "target/classes;target/dependency/*" BarrelNode 2 1099
+java -cp "target/classes;target/dependency/*" BarrelNode 3 1099
 
-# 3. Downloaders (4 threads, réplicas 1 e 2)
-java -cp "target/classes;target/dependency/*" DownloaderMain localhost 1099 4 1,2
+# 3. Downloaders (4 threads, réplicas 1, 2 e 3)
+java -cp "target/classes;target/dependency/*" DownloaderMain localhost 1099 4 1,2,3 1
 
 # 4. Cliente
 java -cp "target/classes;target/dependency/*" GoogolClient localhost 1099
@@ -102,6 +103,9 @@ java -cp "target/classes;target/dependency/*" GoogolClient localhost 1099
 
 Executar cada comando `java` no seu próprio terminal PowerShell.
 Linux/macOS: trocar `;` por `:` no classpath.
+O quinto argumento opcional do `DownloaderMain` é o ID inicial, útil para
+identificar processos em máquinas diferentes (por exemplo, usar `1` num processo
+e `2` no outro).
 
 O `BarrelNode` aceita um terceiro argumento opcional com o host do RMI Registry
 (por omissão `localhost`). Se correr noutra máquina, regista-se através da Gateway,
@@ -161,7 +165,7 @@ O ficheiro é lido da diretoria de trabalho. Pode indicar-se outro com
 | `queue.compact.threshold` | `200` | Operações de log antes de compactar |
 | `queue.inflight.timeout.ms` | `120000` | Tempo após o qual um URL sem `ack` é reenfileirado |
 | `barrel.registration.token` | vazio | Segredo partilhado, obrigatório para registo de um Barrel noutra máquina |
-| `barrel.replicas` | `1,2` | IDs das réplicas (Elemento 1) |
+| `barrel.replicas` | `1,2` | IDs das réplicas autorizadas (Elemento 1) |
 | `downloader.threads` | `4` | Nº de Downloaders por omissão (Elemento 1) |
 
 ## 6. Utilização do cliente
