@@ -23,9 +23,9 @@ procedimentos manuais da checklist (incluindo a defesa em duas máquinas).
 
 ## 2. Correr toda a bateria
 
-Windows (PowerShell ou `cmd`), na raiz:
+Windows (PowerShell), na raiz:
 
-```bat
+```powershell
 .\mvnw.cmd test
 ```
 
@@ -44,19 +44,18 @@ A bateria tem **47 testes** em 13 classes. No fim deve aparecer algo como:
 
 ### Nota sobre o PowerShell
 
-O Maven escreve o progresso em `stderr`. O PowerShell pode mostrar
-`NativeCommandError` e devolver `EXIT:1` mesmo quando os testes passam. Isso é um
-artefacto do PowerShell, não uma falha dos testes. Confirme sempre pelos relatórios:
+Se a saída do Maven aparecer como erro no PowerShell, confirme o código de saída
+e o resumo produzido pelo Surefire. Para guardar e mostrar a saída completa sem
+perder o código de saída do Maven:
 
 ```powershell
-Get-ChildItem target\surefire-reports\*.txt |
-    Select-String 'Tests run:'
-```
-
-Ou force o Maven a juntar os canais:
-
-```powershell
-.\mvnw.cmd test 2>&1 | Tee-Object -FilePath target\test-output.log
+$ErrorActionPreference = 'Continue'
+.\mvnw.cmd test *> target\test-output.log
+$mavenExitCode = $LASTEXITCODE
+Get-Content target\test-output.log
+if ($mavenExitCode -ne 0) {
+    throw "Maven terminou com código $mavenExitCode"
+}
 ```
 
 ---
@@ -65,19 +64,19 @@ Ou force o Maven a juntar os canais:
 
 Uma classe:
 
-```bat
+```powershell
 .\mvnw.cmd -Dtest=BarrelSyncTest test
 ```
 
 Um método:
 
-```bat
+```powershell
 .\mvnw.cmd -Dtest=BarrelSyncTest#novoBarrelSincronizaIndiceComExistente test
 ```
 
 Várias classes (separadas por vírgula):
 
-```bat
+```powershell
 .\mvnw.cmd -Dtest=BarrelSyncTest,ReplicationTest test
 ```
 
@@ -185,13 +184,13 @@ Regras práticas:
 
 ### Passo 3 — Correr só o teste novo
 
-```bat
+```powershell
 .\mvnw.cmd -Dtest=ExemploTest test
 ```
 
 ### Passo 4 — Correr a bateria completa
 
-```bat
+```powershell
 .\mvnw.cmd test
 ```
 
@@ -247,24 +246,27 @@ Se a checklist oficial tiver um ponto que ainda não está no manifesto:
 
 Correr apenas estes testes:
 
-```bat
+```powershell
 .\mvnw.cmd -Dtest=BarrelSyncTest test
 ```
 
 ### Procedimento manual (demonstração)
 
+Cada processo Java deve ser iniciado num terminal PowerShell separado; deixe-o
+aberto e avance para o terminal seguinte.
+
 1. Arrancar a Gateway:
-   ```bat
+   ```powershell
    java -cp "target/classes;target/dependency/*" GatewayServer 1099
    ```
 2. Arrancar o primeiro Barrel:
-   ```bat
+   ```powershell
    java -cp "target/classes;target/dependency/*" BarrelNode 1 1099
    ```
 3. Arrancar um Downloader e indexar alguns URLs pelo cliente. Confirme com uma
    pesquisa que existem resultados.
 4. Arrancar o segundo Barrel:
-   ```bat
+   ```powershell
    java -cp "target/classes;target/dependency/*" BarrelNode 2 1099
    ```
 5. Na consola do Barrel 2 deve aparecer:
@@ -285,6 +287,7 @@ sincronização é ignorada de propósito para não sobrescrever o índice local
 
 Este procedimento cobre M2 (execução distribuída) e D2–D4. As máquinas têm de
 estar na mesma rede e conseguir contactar-se. Substitua os IPs pelos reais.
+Em cada máquina, iniciar cada comando Java num terminal PowerShell separado.
 
 Suponha:
 
@@ -293,27 +296,27 @@ Suponha:
 
 ### Máquina 1 — Gateway + 1 Barrel + 1 Downloader
 
-```bat
-:: 1. Gateway (cria o RMI Registry e fica à escuta em 1099)
+```powershell
+# 1. Gateway (cria o RMI Registry e fica à escuta em 1099)
 java -Djava.rmi.server.hostname=192.168.1.10 -cp "target/classes;target/dependency/*" GatewayServer 1099
 
-:: 2. Barrel 1 (regista-se no Registry local da máquina 1)
+# 2. Barrel 1 (regista-se no Registry local da máquina 1)
 java -Djava.rmi.server.hostname=192.168.1.10 -cp "target/classes;target/dependency/*" BarrelNode 1 1099
 
-:: 3. Downloader 1 (liga-se à Gateway da máquina 1)
+# 3. Downloader 1 (liga-se à Gateway da máquina 1)
 java -cp "target/classes;target/dependency/*" DownloaderMain 192.168.1.10 1099 1 1,2
 ```
 
 ### Máquina 2 — 1 Barrel + 1 Downloader + Cliente
 
-```bat
-:: 1. Barrel 2: o terceiro argumento é o host do Registry (máquina 1)
+```powershell
+# 1. Barrel 2: o terceiro argumento é o host do Registry (máquina 1)
 java -Djava.rmi.server.hostname=192.168.1.11 -cp "target/classes;target/dependency/*" BarrelNode 2 1099 192.168.1.10
 
-:: 2. Downloader 2
+# 2. Downloader 2
 java -cp "target/classes;target/dependency/*" DownloaderMain 192.168.1.10 1099 1 1,2
 
-:: 3. Cliente
+# 3. Cliente
 java -cp "target/classes;target/dependency/*" GoogolClient 192.168.1.10 1099
 ```
 
@@ -334,7 +337,7 @@ Notas importantes:
 
 Na máquina 2:
 
-```bat
+```powershell
 ping 192.168.1.10
 ```
 
@@ -364,7 +367,7 @@ Checklist dos pontos manuais (M1, M2, M5, D1–D5):
 
 O `CleanStateTest` automatiza a verificação do D5:
 
-```bat
+```powershell
 .\mvnw.cmd -Dtest=CleanStateTest test
 ```
 
@@ -375,7 +378,7 @@ O `CleanStateTest` automatiza a verificação do D5:
 | Sintoma | Causa provável | Solução |
 |---|---|---|
 | `Address already in use` / `ExportException` | Já existe um Registry em 1099 | Parar a instância antiga ou usar outro porto |
-| Testes passam mas PowerShell devolve 1 | Maven escreve em `stderr` | Confirmar em `../target/surefire-reports` |
+| Maven aparece como erro no PowerShell | O processo Maven terminou com erro ou escreveu em `stderr` | Usar o diagnóstico da secção 2 e confirmar `../target/surefire-reports` |
 | `ClassNotFoundException` ao correr um `main` | Classpath sem `../target/classes` | Usar `-cp "target/classes;target/dependency/*"` |
 | `Connection refused` na máquina 2 | Registry/firewall | Confirmar `GatewayServer 1099` na máquina 1 e abrir o porto |
 | Barrel 2 não sincroniza | Barrel 1 ainda vazio ou Barrel 2 já tem dados | Indexar primeiro e arrancar o Barrel 2 vazio |
@@ -386,23 +389,23 @@ O `CleanStateTest` automatiza a verificação do D5:
 
 ## 11. Comandos úteis
 
-```bat
-:: Bateria completa
+```powershell
+# Bateria completa
 .\mvnw.cmd test
 
-:: Uma classe
+# Uma classe
 .\mvnw.cmd -Dtest=ReplicationTest test
 
-:: Um método
+# Um método
 .\mvnw.cmd -Dtest=BarrelSyncTest#barrelReiniciadoRecuperaEstado test
 
-:: Compilar sem correr testes
+# Compilar sem correr testes
 .\mvnw.cmd -DskipTests package
 
-:: Ver o resumo de todas as classes
+# Ver o resumo de todas as classes
 Get-ChildItem target\surefire-reports\*.txt | Select-String 'Tests run:'
 
-:: Ver apenas falhas
+# Ver apenas falhas
 Select-String -Path target\surefire-reports\*.txt -Pattern 'FAILURE|ERROR'
 ```
 

@@ -136,7 +136,7 @@ java "-Djava.rmi.server.hostname=192.168.1.10" -cp "target/classes;target/depend
 **Terminal 3 — Downloader**
 
 ```powershell
-java -cp "target/classes;target/dependency/*" DownloaderMain 192.168.1.10 1099 1 1,2
+java -cp "target/classes;target/dependency/*" DownloaderMain 172.20.10.2 1099 1 1,2
 ```
 
 ### Máquina 2 — IP `192.168.1.11`

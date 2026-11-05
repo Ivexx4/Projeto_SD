@@ -30,14 +30,14 @@ O projeto é um projeto Maven standard: qualquer IDE (IntelliJ IDEA, Eclipse, VS
 NetBeans, etc.) o reconhece ao abrir/importar o `pom.xml`. Não existem ficheiros de
 configuração específicos de uma IDE.
 
-Windows (cmd/PowerShell), na raiz do projeto:
+Windows (PowerShell), na raiz do projeto:
 
-```bat
+```powershell
 .\mvnw.cmd clean package
 ```
 
-> No PowerShell o prefixo `.\` é obrigatório; `mvnw.cmd` sozinho não é executado
-> porque a diretoria atual não faz parte do `PATH`. No `cmd` ambos funcionam.
+No PowerShell, o prefixo `.\` é obrigatório para executar o wrapper na pasta
+atual.
 
 Linux/macOS:
 
@@ -65,8 +65,10 @@ A IDE passa a compilar e a resolver o jsoup automaticamente através do Maven.
 Se não houver Maven nem Internet, o jsoup está incluído em `lib/jsoup-1.18.3.jar`.
 Nesse caso, compilar com o classpath explícito:
 
-```bat
-javac -cp "lib/*" -d out src/*.java
+```powershell
+$sources = Get-ChildItem -Path src -Filter '*.java' |
+    ForEach-Object { "src\$($_.Name)" }
+javac -cp "lib/*" -d out $sources
 ```
 
 ```bash
@@ -83,28 +85,29 @@ Depois de `.\mvnw.cmd clean package` (Windows) ou `./mvnw clean package`
 
 Windows:
 
-```bat
-:: 1. Gateway (cria o RMI Registry)
+```powershell
+# 1. Gateway (cria o RMI Registry)
 java -cp "target/classes;target/dependency/*" GatewayServer 1099
 
-:: 2. Storage Barrels (com recetor de multicast)
+# 2. Storage Barrels (com recetor de multicast)
 java -cp "target/classes;target/dependency/*" BarrelNode 1 1099
 java -cp "target/classes;target/dependency/*" BarrelNode 2 1099
 
-:: 3. Downloaders (4 threads, réplicas 1 e 2)
+# 3. Downloaders (4 threads, réplicas 1 e 2)
 java -cp "target/classes;target/dependency/*" DownloaderMain localhost 1099 4 1,2
 
-:: 4. Cliente
+# 4. Cliente
 java -cp "target/classes;target/dependency/*" GoogolClient localhost 1099
 ```
 
+Executar cada comando `java` no seu próprio terminal PowerShell.
 Linux/macOS: trocar `;` por `:` no classpath.
 
 O `BarrelNode` aceita um terceiro argumento opcional com o host do RMI Registry
 (por omissão `localhost`), necessário quando o Barrel corre numa máquina diferente
 da Gateway:
 
-```bat
+```powershell
 java -Djava.rmi.server.hostname=192.168.1.11 -cp "target/classes;target/dependency/*" BarrelNode 2 1099 192.168.1.10
 ```
 
@@ -116,16 +119,28 @@ Se tiveres compilado pelo método alternativo (`javac`), usa `-cp "out;lib/*"`
 Alternativamente, o Maven arranca qualquer ponto de entrada (sem IDE; `GatewayServer`
 é o `mainClass` por omissão):
 
-```bat
+Escolher apenas um comando por terminal; cada processo fica em execução.
+
+```powershell
 .\mvnw.cmd exec:java
+```
+
+Ou, para arrancar o `BarrelNode`:
+
+```powershell
 .\mvnw.cmd exec:java -Dexec.mainClass=BarrelNode
 ```
 
 Para testar a Gateway sem Downloaders, pode arrancar-se um Barrel isolado com dados
-sintéticos (25 páginas, termo comum `pesquisa`):
+sintéticos (25 páginas, termo comum `pesquisa`), um por terminal:
 
-```bat
+```powershell
 java -cp "target/classes;target/dependency/*" StorageBarrelServer 1 1099 25
+```
+
+Num segundo terminal:
+
+```powershell
 java -cp "target/classes;target/dependency/*" StorageBarrelServer 2 1099 25
 ```
 
@@ -268,7 +283,7 @@ cobrem este comportamento.
 A bateria automatizada usa **JUnit 5** e é executada pelo Maven (não precisa de
 Downloaders nem de acesso à Internet depois de as dependências estarem em cache):
 
-```bat
+```powershell
 .\mvnw.cmd test
 ```
 
