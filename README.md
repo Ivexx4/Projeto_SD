@@ -1,6 +1,6 @@
 # Googol – Motor de pesquisa (Meta 1)
 
-Sistemas Distribuídos 2026/27 · Gonçalo Lopes (2024________) e Ivo Rosa (2024209219)
+Sistemas Distribuídos 2026/27 · Gonçalo Lopes (2024225777) e Ivo Rosa (2024209219)
 
 ## 1. Arquitetura e organização do código
 
