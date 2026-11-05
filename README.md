@@ -328,3 +328,45 @@ estado limpo sobrevive a um reinício da Gateway.
 - A exploração segue todos os links `http(s)` alcançáveis, sem limite de profundidade
   ou de domínio e sem consulta de `robots.txt`; para demonstrações deve usar-se uma
   semente controlada e parar os Downloaders quando necessário.
+
+
+PS C:\Users\ivoro\IdeaProjects\SD> java "-Djava.security.policy=rmi.policy" "-Djava.rmi.server.hostname=10.16.0.83" -cp "target/classes;target/dependency/*" BarrelNode 2 1099 10.16.0.144
+Erro ao iniciar o Barrel: RemoteException occurred in server thread; nested exception is:
+java.rmi.AccessException: Registry.rebind disallowed; origin /10.16.0.83 is non-local host
+java.rmi.ServerException: RemoteException occurred in server thread; nested exception is:
+java.rmi.AccessException: Registry.rebind disallowed; origin /10.16.0.83 is non-local host
+at java.rmi/sun.rmi.server.UnicastServerRef.dispatch(UnicastServerRef.java:392)
+at java.rmi/sun.rmi.transport.Transport$1.run(Transport.java:200)
+at java.rmi/sun.rmi.transport.Transport$1.run(Transport.java:197)
+at java.base/java.security.AccessController.doPrivileged(AccessController.java:714)
+at java.rmi/sun.rmi.transport.Transport.serviceCall(Transport.java:196)
+at java.rmi/sun.rmi.transport.tcp.TCPTransport.handleMessages(TCPTransport.java:598)
+at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.run0(TCPTransport.java:844)
+at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.lambda$run$0(TCPTransport.java:721)
+at java.base/java.security.AccessController.doPrivileged(AccessController.java:400)
+at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.run(TCPTransport.java:720)
+at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+at java.base/java.lang.Thread.run(Thread.java:1575)
+at java.rmi/sun.rmi.transport.StreamRemoteCall.exceptionReceivedFromServer(StreamRemoteCall.java:304)
+at java.rmi/sun.rmi.transport.StreamRemoteCall.executeCall(StreamRemoteCall.java:280)
+at java.rmi/sun.rmi.server.UnicastRef.invoke(UnicastRef.java:382)
+at java.rmi/sun.rmi.registry.RegistryImpl_Stub.rebind(RegistryImpl_Stub.java:158)
+at BarrelNode.main(BarrelNode.java:41)
+Caused by: java.rmi.AccessException: Registry.rebind disallowed; origin /10.16.0.83 is non-local host
+at java.rmi/sun.rmi.registry.RegistryImpl.checkAccess(RegistryImpl.java:362)
+at java.rmi/sun.rmi.registry.RegistryImpl_Skel.dispatch(RegistryImpl_Skel.java:146)
+at java.rmi/sun.rmi.server.UnicastServerRef.oldDispatch(UnicastServerRef.java:470)
+at java.rmi/sun.rmi.server.UnicastServerRef.dispatch(UnicastServerRef.java:299)
+at java.rmi/sun.rmi.transport.Transport$1.run(Transport.java:200)
+at java.rmi/sun.rmi.transport.Transport$1.run(Transport.java:197)
+at java.base/java.security.AccessController.doPrivileged(AccessController.java:714)
+at java.rmi/sun.rmi.transport.Transport.serviceCall(Transport.java:196)
+at java.rmi/sun.rmi.transport.tcp.TCPTransport.handleMessages(TCPTransport.java:598)
+at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.run0(TCPTransport.java:844)
+at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.lambda$run$0(TCPTransport.java:721)
+at java.base/java.security.AccessController.doPrivileged(AccessController.java:400)
+at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.run(TCPTransport.java:720)
+at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+at java.base/java.lang.Thread.run(Thread.java:1575)
