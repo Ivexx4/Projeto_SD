@@ -15,7 +15,7 @@ renomeado ou um capítulo do relatório desaparecer, a bateria falha.
 |---|---|
 | `AUTO` | Verificado por um teste JUnit indicado em `Classe#metodo`. |
 | `DOC` | Coberto por um ficheiro do relatório indicado na referência. |
-| `MANUAL` | Procedimento humano descrito em [`TESTES.md`](TESTES.md); não é automatizável. |
+| `MANUAL` | Procedimento humano descrito em [`../test/TESTES.md`](../test/TESTES.md); não é automatizável. |
 | `SUITE` | Verificado por toda a bateria automatizada (passar sem falhas). |
 | `NONE` | Ponto extra não implementado; a justificação está nas notas. |
 
@@ -67,8 +67,8 @@ renomeado ou um capítulo do relatório desaparecer, a bateria falha.
 
 | ID | Descrição | Estado | Cobertura |
 |---|---|---|---|
-| M1 | Pontualidade (−10) | `MANUAL` | Ver [`TESTES.md`](TESTES.md#9-defesa). |
-| M2 | Correr distribuído por máquinas (−10) | `MANUAL` | Procedimento de duas máquinas em [`TESTES.md`](TESTES.md#8-execução-em-duas-máquinas). |
+| M1 | Pontualidade (−10) | `MANUAL` | Ver [`../test/TESTES.md`](../test/TESTES.md#9-defesa). |
+| M2 | Correr distribuído por máquinas (−10) | `MANUAL` | Procedimento de duas máquinas em [`../test/TESTES.md`](../test/TESTES.md#8-execução-em-duas-máquinas). |
 | M3 | Configuração em `.properties` sem recompilar (−5) | `AUTO` | `ConfigPropertiesTest#todasAsChavesDocumentadasExistem` |
 | M4 | Sem erros, exceções ou avarias (−5) | `SUITE` | Toda a bateria (`mvnw test`) tem de passar. |
 | M5 | Código legível e documentado (−5) | `MANUAL` | Javadoc e revisão da equipa. |
@@ -77,10 +77,10 @@ renomeado ou um capítulo do relatório desaparecer, a bateria falha.
 
 | ID | Descrição | Estado | Cobertura |
 |---|---|---|---|
-| D1 | Chegar 15 minutos antes | `MANUAL` | [`TESTES.md`](TESTES.md#9-defesa). |
-| D2 | Duas máquinas preparadas | `MANUAL` | [`TESTES.md`](TESTES.md#8-execução-em-duas-máquinas). |
-| D3 | Máquina 1: 1 Downloader + 1 Barrel + Gateway | `MANUAL` | Comandos em [`TESTES.md`](TESTES.md#8-execução-em-duas-máquinas). |
-| D4 | Máquina 2: 1 Downloader + 1 Barrel + 1 Cliente | `MANUAL` | Comandos em [`TESTES.md`](TESTES.md#8-execução-em-duas-máquinas). |
+| D1 | Chegar 15 minutos antes | `MANUAL` | [`../test/TESTES.md`](../test/TESTES.md#9-defesa). |
+| D2 | Duas máquinas preparadas | `MANUAL` | [`../test/TESTES.md`](../test/TESTES.md#8-execução-em-duas-máquinas). |
+| D3 | Máquina 1: 1 Downloader + 1 Barrel + Gateway | `MANUAL` | Comandos em [`../test/TESTES.md`](../test/TESTES.md#8-execução-em-duas-máquinas). |
+| D4 | Máquina 2: 1 Downloader + 1 Barrel + 1 Cliente | `MANUAL` | Comandos em [`../test/TESTES.md`](../test/TESTES.md#8-execução-em-duas-máquinas). |
 | D5 | Apagar dados de teste (estado limpo) | `AUTO` | `CleanStateTest#limparIndiceEDadosDeTeste` |
 
 ## Resumo

@@ -1,49 +1,7 @@
-\chapter{Testes e Validação}
+\chapter{Testes}
 
-\section{Metodologia}
-
-A bateria automatizada é executável de forma autónoma com \texttt{mvnw test}
-(JUnit~5) e não depende dos Downloaders em produção nem de acesso à Internet. Tem
-\textbf{47 testes em 13 classes}, todos executados pela mesma bateria. Cada classe
-cria um RMI Registry temporário num porto livre e um ficheiro de fila temporário,
-pelo que os testes são independentes entre si e não interferem com uma instância
-real do Googol. Os objetos remotos são desexportados e os ficheiros temporários
-apagados no fim de cada teste.
-
-A infraestrutura comum (\texttt{GatewayTestSupport}) oferece um Registry isolado,
-métodos para arrancar Barrels e a Gateway, simulação de queda de um Barrel com
-\texttt{UnicastRemoteObject.unexportObject} e remoção do nome no Registry, e uma
-espera assíncrona com tempo limite. A bateria cobre:
-
-\begin{itemize}
-    \item \textbf{Requisitos funcionais} -- submissão de um URL pelo mesmo stub RMI
-          usado pelo cliente, indexação iterativa/recursiva a partir de uma raiz,
-          conjunção de termos, ordenação por in-links, consulta de ligações de
-          entrada, estatísticas em tempo real e paginação de 10 em 10;
-    \item \textbf{Tolerância a falhas} -- índice idêntico nas réplicas,
-          funcionamento com um só Barrel, recuperação de estado após uma queda,
-          \emph{round-robin}, Downloaders em paralelo, reinício da Gateway,
-          \emph{callbacks} inalcançáveis e entrega exatamente uma vez por URL;
-    \item \textbf{Sincronização de réplicas} -- um novo Barrel copia o snapshot de
-          uma réplica existente e um Barrel reiniciado recupera o estado sem
-          reprocessar a Web; um índice local com conteúdo nunca é sobrescrito;
-    \item \textbf{Integração ponta a ponta} -- um site HTTP local é servido com
-          \texttt{HttpServer}, um Downloader real descarrega e analisa as páginas,
-          o \emph{reliable multicast} entrega-as a dois Barrels e a Gateway passa a
-          devolvê-las nas pesquisas;
-    \item \textbf{Pontos obrigatórios} -- leitura de todas as chaves de
-          \texttt{googol.properties} sem recompilar, valores por omissão para
-          chaves ausentes e limpeza do índice e da fila antes da defesa;
-    \item \textbf{Rastreabilidade} -- o \texttt{ChecklistTraceabilityTest} lê
-          \texttt{docs/checklist-cobertura.tsv}, confirma que os 34 pontos da
-          checklist existem uma só vez e valida por reflexão que cada referência
-          \texttt{Classe\#metodo} corresponde a um método anotado com
-          \texttt{@Test}; as referências documentais têm de apontar para ficheiros
-          existentes e não vazios.
-\end{itemize}
-
-A tabela da secção seguinte resume os testes e o resultado da execução. O tutorial
-passo a passo para correr, interpretar e acrescentar testes, bem como os
-procedimentos manuais da defesa em duas máquinas, está em \texttt{docs/TESTES.md}.
+Bateria JUnit~5 (\texttt{mvnw test}) com \textbf{42 testes em 12 classes}, cada uma com RMI Registry e fila em disco isolados. Execução de 31/10/2026 (Windows, Java~23): \textbf{42 PASS, 0 falhas, 0 erros, 0 ignorados} (cerca de 14\,s). A Tabela~\ref{tab:testes} descreve cada teste e o ponto da checklist que cobre (RF: requisitos funcionais; TF: tolerância a falhas).
 
 \input{tables/testes}
+
+Um ensaio manual com o sistema completo (Gateway, 2 Barrels, Downloaders e cliente) confirmou a indexação e replicação idêntica de 187 páginas em ambos os Barrels.

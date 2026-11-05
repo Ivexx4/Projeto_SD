@@ -1,30 +1,10 @@
 \chapter{Multicast Fiável e Sincronização de Réplicas}
+\label{sec:multicast}
 
-\section{Introdução}
+\section{Protocolo de \emph{Reliable Multicast}}
 
-O Elemento 1 do trabalho prevê a utilização de \emph{reliable multicast} para disseminar atualizações de indexação pelos \emph{Storage Barrels}. Os \emph{Downloaders} processam URLs obtidos da fila da \emph{Gateway}, extraem conteúdo e hiperligações e propagam a informação das páginas indexadas para todas as réplicas dos Barrels, garantindo que o índice se mantém consistente entre elas.
+O emissor (\texttt{ReliableMulticast}, no Downloader) invoca \texttt{deliver(PageData)} nos recetores RMI (\texttt{BarrelReceiverServer}) de cada réplica, que chamam \texttt{BarrelIndex.addPage()}. Se uma chamada falhar (\texttt{RemoteException} ou recetor ausente do Registry), a página fica numa fila de pendentes em memória (só a versão mais recente por URL) e o \emph{stub} é descartado. Uma thread \emph{daemon} corre a cada 2\,s, redescobre os recetores no Registry e retransmite até obter confirmação. Como \texttt{addPage} é idempotente, o protocolo tolera duplicados e omissões sem corromper o estado; no recetor, \texttt{deliver} é sincronizado para manter o índice alinhado.
 
-\section{Atualizações por Multicast Fiável}
+\section{Sincronização de um Novo Barrel}
 
-As atualizações geradas pelos \emph{Downloaders} são enviadas através de um grupo de \emph{multicast} fiável para o conjunto de \emph{Storage Barrels}. Cada Barrel, ao receber uma atualização referente a uma página (\texttt{url}, título, citação, palavras, ligações), aplica-a localmente invocando \texttt{BarrelIndex.addPage()}, que é idempotente e garante a remoção/atualização limpa dos registos anteriores.
-
-O mecanismo de \emph{reliable multicast} assegura:
-\begin{itemize}
-    \item \textbf{Entrega fiável} -- Todas as réplicas ativas recebem as atualizações, com retransmissão em caso de perda;
-    \item \textbf{Consistência entre réplicas} -- Todas as réplicas aplicam as mesmas atualizações, mantendo o mesmo estado do índice;
-    \item \textbf{Tolerância a falhas temporárias} -- Barris que se encontrem inativos no momento da disseminação podem recuperar o estado posteriormente.
-\end{itemize}
-
-\section{Sincronização Automática ao Iniciar um Novo Barrel}
-
-Para garantir a entrada dinâmica de novas réplicas no sistema, foi implementado um mecanismo de \emph{sincronização automática} por \emph{snapshot} RMI, complementar ao \emph{multicast}:
-
-\begin{itemize}
-    \item \textbf{Captura de estado} -- Qualquer Barrel existente pode fornecer um \emph{snapshot} completo do seu índice através do método \texttt{getSnapshot()} da interface \texttt{BarrelService};
-    \item \textbf{Transferência e aplicação} -- O novo Barrel, após registo no RMI Registry, consulta outros Barrels existentes, solicita o snapshot ao primeiro disponível e aplica-o localmente com \texttt{applySnapshot()}, copiando todas as estruturas (\emph{índice invertido}, metadados, palavras por página e grafos de ligações);
-    \item \textbf{Entrada em funcionamento} -- Após sincronização bem-sucedida, o Barrel fica totalmente atualizado com o estado corrente do sistema e passa a receber novas atualizações via \emph{reliable multicast} dos \emph{Downloaders}.
-\end{itemize}
-
-Este mecanismo permite adicionar réplicas em runtime sem necessidade de reiniciar o sistema ou de republicação de URLs para reindexação, garantindo alta disponibilidade e escalabilidade do conjunto de Barrels.
-
-O mesmo mecanismo é invocado pelo ponto de entrada \texttt{BarrelNode} logo após o registo do serviço e do recetor, pelo que um Barrel arrancado numa máquina remota também recupera o estado antes de começar a receber novas páginas. A sincronização e o \emph{reliable multicast} são cobertos por \texttt{BarrelSyncTest} e \texttt{ReplicationTest}.
+Um Barrel novo, ou reiniciado após avaria, obtém o estado por \emph{snapshot}: ao arrancar (\texttt{BarrelNode}) regista o recetor e, antes de expor a pesquisa, pede \texttt{getSnapshot()} (cópia profunda, \texttt{BarrelSnapshot}) à primeira réplica ativa e aplica-o com \texttt{applySnapshot()}. A sincronização é ignorada se já houver dados locais ou réplicas ativas. Dados sintéticos só são inseridos se o índice continuar vazio.
