@@ -124,13 +124,13 @@ Abrir terminais separados nesta ordem.
 **Terminal 1 — Gateway**
 
 ```powershell
-java -Djava.rmi.server.hostname=192.168.1.10 -cp "target/classes;target/dependency/*" GatewayServer 1099
+java "-Djava.rmi.server.hostname=192.168.1.10" -cp "target/classes;target/dependency/*" GatewayServer 1099 -Dsun.rmi.registry.registryAccessFilter=all
 ```
 
 **Terminal 2 — Barrel 1**
 
 ```powershell
-java -Djava.rmi.server.hostname=192.168.1.10 -cp "target/classes;target/dependency/*" BarrelNode 1 1099
+java "-Djava.rmi.server.hostname=192.168.1.10" -cp "target/classes;target/dependency/*" BarrelNode 1 1099
 ```
 
 **Terminal 3 — Downloader**
@@ -146,7 +146,7 @@ Abrir terminais separados.
 **Terminal 1 — Barrel 2, registado na Gateway da Máquina 1**
 
 ```powershell
-java -Djava.rmi.server.hostname=192.168.1.11 -cp "target/classes;target/dependency/*" BarrelNode 2 1099 192.168.1.10
+java "-Djava.rmi.server.hostname=192.168.1.11" -cp "target/classes;target/dependency/*" BarrelNode 2 1099 192.168.1.10
 ```
 
 **Terminal 2 — Downloader**
@@ -187,7 +187,7 @@ arranque do Barrel 2. Depois de indexar e confirmar uma página através do clie
 executar na Máquina 2:
 
 ```powershell
-java -Djava.rmi.server.hostname=192.168.1.11 -cp "target/classes;target/dependency/*" BarrelNode 2 1099 192.168.1.10
+java "-Djava.rmi.server.hostname=192.168.1.11" -cp "target/classes;target/dependency/*" BarrelNode 2 1099 192.168.1.10
 ```
 
 ## 5. Começar com estado limpo
