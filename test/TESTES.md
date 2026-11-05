@@ -294,6 +294,11 @@ Suponha:
 - **Máquina 1 (Gateway):** `192.168.1.10`
 - **Máquina 2 (Barrel + cliente):** `192.168.1.11`
 
+Antes de arrancar, definir o mesmo valor secreto não vazio em
+`barrel.registration.token` no `googol.properties` das duas máquinas. O Barrel 2
+pede à Gateway que o registe no Registry local; o Registry RMI padrão não aceita
+`rebind` remoto.
+
 ### Máquina 1 — Gateway + 1 Barrel + 1 Downloader
 
 ```powershell

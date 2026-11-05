@@ -117,6 +117,10 @@ Test-NetConnection 192.168.1.10 -Port 1099
 A firewall tem de permitir a comunicação RMI entre as máquinas. Além do porto
 `1099`, o RMI pode usar portos dinâmicos.
 
+Antes de arrancar os processos, definir o mesmo valor secreto não vazio em
+`barrel.registration.token` no `googol.properties` das duas máquinas. A Gateway
+usa esse segredo para autorizar o registo remoto do Barrel 2 no Registry local.
+
 ### Máquina 1 — IP `192.168.1.10`
 
 Abrir terminais separados nesta ordem.
@@ -124,7 +128,7 @@ Abrir terminais separados nesta ordem.
 **Terminal 1 — Gateway**
 
 ```powershell
-java "-Djava.rmi.server.hostname=192.168.1.10" -cp "target/classes;target/dependency/*" GatewayServer 1099 -Dsun.rmi.registry.registryAccessFilter=all
+java "-Djava.rmi.server.hostname=192.168.1.10" -cp "target/classes;target/dependency/*" GatewayServer 1099
 ```
 
 **Terminal 2 — Barrel 1**
@@ -136,7 +140,7 @@ java "-Djava.rmi.server.hostname=192.168.1.10" -cp "target/classes;target/depend
 **Terminal 3 — Downloader**
 
 ```powershell
-java -cp "target/classes;target/dependency/*" DownloaderMain 172.20.10.2 1099 1 1,2
+java -cp "target/classes;target/dependency/*" DownloaderMain 192.168.1.10 1099 1 1,2
 ```
 
 ### Máquina 2 — IP `192.168.1.11`

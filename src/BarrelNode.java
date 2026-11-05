@@ -1,5 +1,9 @@
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.rmi.RemoteException;
 import java.rmi.registry.LocateRegistry;
 import java.rmi.registry.Registry;
+import java.rmi.server.UnicastRemoteObject;
 
 /**
  * Ponto de arranque de um Barrel completo: junta o {@link StorageBarrelServer}
@@ -9,10 +13,10 @@ import java.rmi.registry.Registry;
  * Uso: {@code java BarrelNode [id] [portoRegistry] [hostRegistry]}
  * </p>
  * <p>
- * O {@code hostRegistry} é opcional (por omissão {@code localhost}) e permite que o
- * Barrel corra numa máquina diferente da Gateway, registando-se no Registry remoto.
- * Nesse caso deve também definir-se {@code -Djava.rmi.server.hostname=<IP desta máquina>}
- * para que a Gateway e os Downloaders consigam contactar os objetos RMI exportados.
+ * O {@code hostRegistry} é opcional (por omissão {@code localhost}). Se o Barrel
+ * correr noutra máquina, regista-se através da Gateway (o Registry RMI padrão não
+ * permite rebind remoto) e requer {@code barrel.registration.token} configurado
+ * igualmente nos dois computadores.
  * </p>
  * <p>
  * Existe como classe separada para não ser preciso alterar o StorageBarrelServer.
@@ -38,8 +42,37 @@ public class BarrelNode {
             BarrelReceiverServer receiver = new BarrelReceiverServer(barrel.getIndex());
 
             Registry registry = LocateRegistry.getRegistry(host, port);
-            registry.rebind(RECEIVER_PREFIX + id, receiver);                // primeiro o recetor
-            registry.rebind(StorageBarrelServer.NAME_PREFIX + id, barrel);  // depois a Gateway já o pode usar
+            boolean localRegistry = isLocalHost(host);
+            String token = GoogolConfig.get("barrel.registration.token", "");
+            GatewayService gateway = null;
+            if (localRegistry) {
+                registry.rebind(RECEIVER_PREFIX + id, receiver);
+                registry.rebind(StorageBarrelServer.NAME_PREFIX + id, barrel);
+            } else {
+                gateway = (GatewayService) registry.lookup(GatewayServer.GATEWAY_NAME);
+                gateway.registerBarrel(id, barrel, receiver, token);
+            }
+
+            GatewayService remoteGateway = gateway;
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                try {
+                    if (remoteGateway == null) {
+                        registry.unbind(RECEIVER_PREFIX + id);
+                        registry.unbind(StorageBarrelServer.NAME_PREFIX + id);
+                    } else {
+                        remoteGateway.unregisterBarrel(id, token);
+                    }
+                } catch (Exception e) {
+                    System.err.println("Aviso ao desregistar o Barrel " + id + ": " + e.getMessage());
+                } finally {
+                    try {
+                        UnicastRemoteObject.unexportObject(receiver, true);
+                        UnicastRemoteObject.unexportObject(barrel, true);
+                    } catch (Exception e) {
+                        System.err.println("Aviso ao fechar o Barrel " + id + ": " + e.getMessage());
+                    }
+                }
+            }, "barrel-node-shutdown-" + id));
 
             // Um Barrel que arranca vazio recupera o estado de outra réplica (se existir).
             if (barrel.syncFromExistingBarrel(registry)) {
@@ -48,11 +81,17 @@ public class BarrelNode {
                 System.out.println("Barrel " + id + " arrancou sem réplica de origem (índice vazio).");
             }
 
-            System.out.println("Barrel " + id + " pronto (pesquisa + recetor) no Registry "
+            System.out.println("Barrel " + id + " pronto (pesquisa + recetor), ligado ao Registry "
                     + host + ":" + port + ".");
         } catch (Exception e) {
             System.err.println("Erro ao iniciar o Barrel: " + e.getMessage());
             e.printStackTrace();
         }
+    }
+
+    private static boolean isLocalHost(String host) throws Exception {
+        InetAddress address = InetAddress.getByName(host);
+        return address.isAnyLocalAddress() || address.isLoopbackAddress()
+                || NetworkInterface.getByInetAddress(address) != null;
     }
 }

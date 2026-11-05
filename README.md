@@ -104,11 +104,13 @@ Executar cada comando `java` no seu próprio terminal PowerShell.
 Linux/macOS: trocar `;` por `:` no classpath.
 
 O `BarrelNode` aceita um terceiro argumento opcional com o host do RMI Registry
-(por omissão `localhost`), necessário quando o Barrel corre numa máquina diferente
-da Gateway:
+(por omissão `localhost`). Se correr noutra máquina, regista-se através da Gateway,
+porque o Registry RMI padrão não aceita `rebind` remoto. Para autorizar essa
+operação, define o mesmo segredo não vazio em `barrel.registration.token` nos
+ficheiros `googol.properties` das duas máquinas:
 
 ```powershell
-java -Djava.rmi.server.hostname=192.168.1.11 -cp "target/classes;target/dependency/*" BarrelNode 2 1099 192.168.1.10
+java "-Djava.rmi.server.hostname=192.168.1.11" -cp "target/classes;target/dependency/*" BarrelNode 2 1099 192.168.1.10
 ```
 
 O guia completo de execução em duas máquinas está em `test/TESTES.md`.
@@ -158,6 +160,7 @@ O ficheiro é lido da diretoria de trabalho. Pode indicar-se outro com
 | `queue.file` | `urls_queue.dat` | Log persistente da fila de URLs |
 | `queue.compact.threshold` | `200` | Operações de log antes de compactar |
 | `queue.inflight.timeout.ms` | `120000` | Tempo após o qual um URL sem `ack` é reenfileirado |
+| `barrel.registration.token` | vazio | Segredo partilhado, obrigatório para registo de um Barrel noutra máquina |
 | `barrel.replicas` | `1,2` | IDs das réplicas (Elemento 1) |
 | `downloader.threads` | `4` | Nº de Downloaders por omissão (Elemento 1) |
 

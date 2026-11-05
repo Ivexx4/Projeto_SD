@@ -65,4 +65,26 @@ public interface GatewayService extends Remote {
      * @throws RemoteException se ocorrer um erro na comunicação remota RMI
      */
     void unregisterStatsListener(StatsListener listener) throws RemoteException;
+
+    /**
+     * Regista remotamente uma réplica no Registry local da Gateway.
+     * Necessário porque o Registry RMI padrão não aceita operações de escrita remotas.
+     *
+     * @param id identificador da réplica autorizado em {@code barrel.replicas}
+     * @param barrel serviço remoto de pesquisa
+     * @param receiver recetor remoto de páginas
+     * @param token segredo de registo partilhado entre os dois computadores
+     * @throws RemoteException se a autenticação ou o registo falhar
+     */
+    void registerBarrel(String id, BarrelService barrel, BarrelReceiver receiver, String token)
+            throws RemoteException;
+
+    /**
+     * Remove uma réplica remota do Registry local da Gateway.
+     *
+     * @param id identificador da réplica
+     * @param token segredo de registo partilhado entre os dois computadores
+     * @throws RemoteException se a autenticação ou a remoção falhar
+     */
+    void unregisterBarrel(String id, String token) throws RemoteException;
 }

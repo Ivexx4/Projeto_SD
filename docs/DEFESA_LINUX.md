@@ -130,10 +130,9 @@ timeout 3 bash -c '</dev/tcp/192.168.1.10/1099' \
 A firewall tem de permitir a comunicação RMI entre as máquinas. Além do porto
 `1099`, o RMI pode usar portos dinâmicos.
 
-`-Dsun.rmi.registry.registryAccessFilter=all` apenas desativa as restrições do
-filtro de classes do Registry; não desbloqueia IPs nem configura a firewall.
-Como `all` aceita todas as classes, mantém essa opção apenas se for necessária
-para o ambiente de demonstração.
+Antes de arrancar os processos, definir o mesmo valor secreto não vazio em
+`barrel.registration.token` no `googol.properties` das duas máquinas. A Gateway
+usa esse segredo para autorizar o registo remoto do Barrel 2 no Registry local.
 
 ### Máquina 1 — IP `192.168.1.10`
 
@@ -143,7 +142,6 @@ Abrir terminais separados nesta ordem.
 
 ```bash
 java -Djava.rmi.server.hostname=192.168.1.10 \
-  -Dsun.rmi.registry.registryAccessFilter=all \
   -cp 'target/classes:target/dependency/*' GatewayServer 1099
 ```
 

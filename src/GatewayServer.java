@@ -1,8 +1,10 @@
 import java.io.*;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.rmi.NotBoundException;
 import java.rmi.RemoteException;
+import java.rmi.AccessException;
 import java.rmi.registry.LocateRegistry;
 import java.rmi.registry.Registry;
 import java.rmi.server.ExportException;
@@ -612,6 +614,64 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     public void unregisterStatsListener(StatsListener l) throws RemoteException {
         if (l != null) {
             listeners.remove(l);
+        }
+    }
+
+    @Override
+    public synchronized void registerBarrel(String id, BarrelService barrel,
+                                             BarrelReceiver receiver, String token)
+            throws RemoteException {
+        validateBarrelRegistration(id, token);
+        if (barrel == null || receiver == null || !barrel.ping()) {
+            throw new RemoteException("Barrel ou recetor inválido/inacessível.");
+        }
+
+        String receiverName = BarrelNode.RECEIVER_PREFIX + id;
+        String barrelName = StorageBarrelServer.NAME_PREFIX + id;
+        registry.rebind(receiverName, receiver);
+        try {
+            registry.rebind(barrelName, barrel);
+        } catch (RemoteException e) {
+            try {
+                registry.unbind(receiverName);
+            } catch (Exception cleanupError) {
+                e.addSuppressed(cleanupError);
+            }
+            throw e;
+        }
+        System.out.println("Barrel " + id + " registado remotamente no Registry.");
+    }
+
+    @Override
+    public synchronized void unregisterBarrel(String id, String token) throws RemoteException {
+        validateBarrelRegistration(id, token);
+        unbindIfPresent(BarrelNode.RECEIVER_PREFIX + id);
+        unbindIfPresent(StorageBarrelServer.NAME_PREFIX + id);
+        System.out.println("Barrel " + id + " removido do Registry.");
+    }
+
+    private void validateBarrelRegistration(String id, String token) throws RemoteException {
+        String expectedToken = GoogolConfig.get("barrel.registration.token", "");
+        if (expectedToken.isEmpty() || token == null || !MessageDigest.isEqual(
+                expectedToken.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8))) {
+            throw new AccessException("Registo remoto recusado: token inválido ou não configurado.");
+        }
+        if (id == null || !id.matches("[A-Za-z0-9_-]+")) {
+            throw new AccessException("Identificador de Barrel inválido.");
+        }
+        boolean configured = Arrays.stream(GoogolConfig.get("barrel.replicas", "1,2").split(","))
+                .map(String::trim)
+                .anyMatch(id::equals);
+        if (!configured) {
+            throw new AccessException("Barrel " + id + " não está listado em barrel.replicas.");
+        }
+    }
+
+    private void unbindIfPresent(String name) throws RemoteException {
+        try {
+            registry.unbind(name);
+        } catch (NotBoundException ignored) {
+            // Já foi removido.
         }
     }
 
