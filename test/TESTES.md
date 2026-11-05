@@ -1,12 +1,11 @@
-# Guia de testes do Googol
 
 Este guia explica, passo a passo, como correr a bateria automatizada, como
 interpretar os resultados, como acrescentar novos testes e como executar os
 procedimentos manuais da checklist (incluindo a defesa em duas máquinas).
 
-- Cobertura ponto a ponto: [`checklist-cobertura.md`](checklist-cobertura.md)
-- Manifesto legível por máquina: [`checklist-cobertura.tsv`](checklist-cobertura.tsv)
-- Relatório: `report/main.pdf`
+- Cobertura ponto a ponto: [`../docs/checklist-cobertura.md`](../docs/checklist-cobertura.md)
+- Manifesto legível por máquina: [`../docs/checklist-cobertura.tsv`](../docs/checklist-cobertura.tsv)
+- Relatório: `../main.pdf`
 
 ---
 
@@ -18,7 +17,7 @@ procedimentos manuais da checklist (incluindo a defesa em duas máquinas).
 - Nenhum servidor Googol pode estar a usar a porta 1099 durante os testes: cada
   teste cria o seu próprio RMI Registry num porto livre e um ficheiro de fila
   temporário.
-- Executar sempre a partir da raiz do projeto (a pasta que contém `pom.xml`).
+- Executar sempre a partir da raiz do projeto (a pasta que contém `../pom.xml`).
 
 ---
 
@@ -111,7 +110,7 @@ Select-String -Path target\surefire-reports\*.txt -Pattern 'FAILURE|ERROR'
 | `BarrelSyncTest` | 6 | Novo Barrel sincroniza; Barrel reiniciado recupera estado |
 | `ChecklistTraceabilityTest` | 5 | O manifesto cobre os 34 pontos e as referências existem |
 | `CleanStateTest` | 2 | Limpeza do índice e da fila antes da defesa |
-| `ConfigPropertiesTest` | 4 | Chaves, valores e leitura de `googol.properties` |
+| `ConfigPropertiesTest` | 4 | Chaves, valores e leitura de `../googol.properties` |
 | `EndToEndIndexingTest` | 1 | Cliente → Gateway → Downloader → 2 Barrels → pesquisa |
 | `GatewayFailoverTest` | 2 | Failover com um Barrel caído; erro sem Barrels |
 | `GatewayLoadBalancingTest` | 4 | Round-robin, um só Barrel, reinício, callback inalcançável |
@@ -141,12 +140,12 @@ destrói o Registry e apaga o ficheiro temporário.
 
 ### Passo 1 — Identificar o ponto da checklist
 
-Consulte [`checklist-cobertura.md`](checklist-cobertura.md). Se o ponto já tiver
+Consulte [`../docs/checklist-cobertura.md`](../docs/checklist-cobertura.md). Se o ponto já tiver
 um teste, acrescente uma asserção a esse teste. Se não tiver, crie uma classe.
 
-### Passo 2 — Criar o ficheiro em `test/`
+### Passo 2 — Criar o ficheiro em ``
 
-Os testes ficam em `test/` (não em `src/test/java`). O pacote é o default, tal
+Os testes ficam em `` (não em `src/test/java`). O pacote é o default, tal
 como o código de produção.
 
 Exemplo completo — `test/ExemploTest.java`:
@@ -202,10 +201,10 @@ ou variável estática); isole esse estado no próprio teste.
 
 ### Passo 5 — Atualizar a rastreabilidade
 
-1. Abra [`checklist-cobertura.tsv`](checklist-cobertura.tsv).
+1. Abra [`../docs/checklist-cobertura.tsv`](../docs/checklist-cobertura.tsv).
 2. Altere a linha do ponto para `AUTO` e indique `Classe#metodo`.
-3. Atualize a tabela correspondente em [`checklist-cobertura.md`](checklist-cobertura.md).
-4. Atualize `report/tables/testes.tex` e o total de testes em `README.md`,
+3. Atualize a tabela correspondente em [`../docs/checklist-cobertura.md`](../docs/checklist-cobertura.md).
+4. Atualize `../report/tables/testes.tex` e o total de testes em `README.md`,
    `report/chapters/11_resultados.tex` e neste guia.
 5. Volte a correr `.\mvnw.cmd test`: o `ChecklistTraceabilityTest` falha se a
    referência não existir.
@@ -376,8 +375,8 @@ O `CleanStateTest` automatiza a verificação do D5:
 | Sintoma | Causa provável | Solução |
 |---|---|---|
 | `Address already in use` / `ExportException` | Já existe um Registry em 1099 | Parar a instância antiga ou usar outro porto |
-| Testes passam mas PowerShell devolve 1 | Maven escreve em `stderr` | Confirmar em `target/surefire-reports` |
-| `ClassNotFoundException` ao correr um `main` | Classpath sem `target/classes` | Usar `-cp "target/classes;target/dependency/*"` |
+| Testes passam mas PowerShell devolve 1 | Maven escreve em `stderr` | Confirmar em `../target/surefire-reports` |
+| `ClassNotFoundException` ao correr um `main` | Classpath sem `../target/classes` | Usar `-cp "target/classes;target/dependency/*"` |
 | `Connection refused` na máquina 2 | Registry/firewall | Confirmar `GatewayServer 1099` na máquina 1 e abrir o porto |
 | Barrel 2 não sincroniza | Barrel 1 ainda vazio ou Barrel 2 já tem dados | Indexar primeiro e arrancar o Barrel 2 vazio |
 | `mvnw` não encontrado | Falta `.\` no PowerShell | Usar `.\mvnw.cmd` |
@@ -407,4 +406,4 @@ Get-ChildItem target\surefire-reports\*.txt | Select-String 'Tests run:'
 Select-String -Path target\surefire-reports\*.txt -Pattern 'FAILURE|ERROR'
 ```
 
-Para a checklist completa, consulte [`checklist-cobertura.md`](checklist-cobertura.md).
+Para a checklist completa, consulte [`../docs/checklist-cobertura.md`](../docs/checklist-cobertura.md).

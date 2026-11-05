@@ -1,40 +1,81 @@
-\begin{table}[H]
-    \centering
-    \caption{Plano de testes e validação de funcionalidades (bateria executada em 29/10/2026)}
-    \label{tab:testes}
-    \small
-    \begin{tabular}{@{}cp{8.2cm}p{2.9cm}c@{}}
-        \toprule
-        \textbf{\#} & \textbf{Descrição do teste} & \textbf{Cobertura} & \textbf{Resultado} \\
-        \midrule
-        1 & Submissão de um URL pelo cliente, indexação ponta a ponta e pesquisa & RF1 / \texttt{EndToEndIndexingTest} & PASS \\
-        2 & Exploração iterativa/recursiva de todos os URLs descobertos & RF2 / \texttt{RecursiveCrawlTest} & PASS \\
-        3 & Conjunção de termos e normalização de maiúsculas/pontuação & RF3 / \texttt{GatewaySearchTest} & PASS \\
-        4 & Ordenação decrescente por número de in-links & RF4 / \texttt{GatewaySearchTest} & PASS \\
-        5 & Listagem das páginas que apontam para um URL & RF5 / \texttt{GatewaySearchTest} & PASS \\
-        6 & Estatísticas em tempo real e callbacks só perante alterações & RF6 / \texttt{GatewayStatsTest} & PASS \\
-        7 & Paginação de resultados de 10 em 10 (10/10/5) & RF7 / \texttt{GatewaySearchTest} & PASS \\
-        8 & Índice idêntico nas duas réplicas após multicast & TF1 / \texttt{ReplicationTest} & PASS \\
-        9 & Serviço correto com apenas um Barrel e a Gateway & TF2 / \texttt{GatewayLoadBalancingTest} & PASS \\
-        10 & Barrel reiniciado recupera o estado da réplica sobrevivente & TF3 / \texttt{BarrelSyncTest} & PASS \\
-        11 & Balanceamento \emph{round-robin} das pesquisas pelos Barrels & TF4 / \texttt{GatewayLoadBalancingTest} & PASS \\
-        12 & Downloaders em paralelo e cada URL entregue exatamente uma vez & TF5, TF7 / \texttt{ParallelDownloadersTest} & PASS \\
-        13 & Reinício da Gateway e callback inalcançável sem derrubar o serviço & TF6 / \texttt{GatewayLoadBalancingTest} & PASS \\
-        14 & \emph{Failover} transparente com um Barrel caído e erro sem Barrels & TF6 / \texttt{GatewayFailoverTest} & PASS \\
-        15 & Um novo Storage Barrel sincroniza o índice com os existentes & X4 / \texttt{BarrelSyncTest} & PASS \\
-        16 & Configuração lida de \texttt{googol.properties} sem recompilar & M3 / \texttt{ConfigPropertiesTest} & PASS \\
-        17 & Limpeza do índice e da fila, com estado limpo após reinício & D5 / \texttt{CleanStateTest} & PASS \\
-        18 & Rastreabilidade dos 34 pontos da checklist e das referências & R1--R5 / \texttt{ChecklistTraceabilityTest} & PASS \\
-        19 & Persistência da fila e semântica \emph{at-least-once} & \texttt{UrlQueueTest} & PASS \\
-        20 & Bateria JUnit 5 completa (\texttt{mvnw test}) & 47 testes / 13 classes & 47 PASS / 0 FAIL \\
-        \bottomrule
-    \end{tabular}
+\begingroup
+\footnotesize
+\begin{longtable}{@{}r>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{1.7cm}c@{}}
+    \caption{Resultados por teste da bateria automatizada (31/10/2026)}
+    \label{tab:testes}\\
+    \toprule
+    \textbf{\#} & \textbf{Classe} & \textbf{Método} & \textbf{Ponto} & \textbf{Resultado} \\
+    \midrule
+    \endfirsthead
+    \multicolumn{5}{@{}l}{\itshape (continuação)}\\
+    \toprule
+    \textbf{\#} & \textbf{Classe} & \textbf{Método} & \textbf{Ponto} & \textbf{Resultado} \\
+    \midrule
+    \endhead
+    \midrule
+    \multicolumn{5}{r@{}}{\itshape (continua na página seguinte)}\\
+    \endfoot
+    \bottomrule
+    \endlastfoot
+    1 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{nao\allowbreak{}Sobrescreve\allowbreak{}Indice\allowbreak{}Local} & --- & PASS \\
+    2 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{registry\allowbreak{}Nulo\allowbreak{}Nao\allowbreak{}Falha} & --- & PASS \\
+    3 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{barrel\allowbreak{}Reiniciado\allowbreak{}Recupera\allowbreak{}Estado} & TF3 & PASS \\
+    4 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{novo\allowbreak{}Barrel\allowbreak{}Sincroniza\allowbreak{}Indice\allowbreak{}Com\allowbreak{}Existente} & X4 & PASS \\
+    5 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{gateway\allowbreak{}Pesquisa\allowbreak{}No\allowbreak{}Barrel\allowbreak{}Sincronizado} & --- & PASS \\
+    6 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{sem\allowbreak{}Replica\allowbreak{}De\allowbreak{}Origem\allowbreak{}Nao\allowbreak{}Sincroniza} & --- & PASS \\
+    \addlinespace[2pt]
+    7 & \texttt{Clean\allowbreak{}State\allowbreak{}Test} & \texttt{limpar\allowbreak{}Indice\allowbreak{}EDados\allowbreak{}De\allowbreak{}Teste} & D5 & PASS \\
+    8 & \texttt{Clean\allowbreak{}State\allowbreak{}Test} & \texttt{barrel\allowbreak{}Limpo\allowbreak{}Aceita\allowbreak{}Novos\allowbreak{}Dados} & --- & PASS \\
+    \addlinespace[2pt]
+    9 & \texttt{Config\allowbreak{}Properties\allowbreak{}Test} & \texttt{parametros\allowbreak{}Sao\allowbreak{}Lidos\allowbreak{}Sem\allowbreak{}Recompilar} & --- & PASS \\
+    10 & \texttt{Config\allowbreak{}Properties\allowbreak{}Test} & \texttt{valores\allowbreak{}Sao\allowbreak{}Validos} & --- & PASS \\
+    11 & \texttt{Config\allowbreak{}Properties\allowbreak{}Test} & \texttt{todas\allowbreak{}As\allowbreak{}Chaves\allowbreak{}Documentadas\allowbreak{}Existem} & M3 & PASS \\
+    12 & \texttt{Config\allowbreak{}Properties\allowbreak{}Test} & \texttt{chaves\allowbreak{}Desconhecidas\allowbreak{}Usam\allowbreak{}Valor\allowbreak{}Por\allowbreak{}Omissao} & --- & PASS \\
+    \addlinespace[2pt]
+    13 & \texttt{End\allowbreak{}To\allowbreak{}End\allowbreak{}Indexing\allowbreak{}Test} & \texttt{url\allowbreak{}Do\allowbreak{}Utilizador\allowbreak{}Fica\allowbreak{}Pesquisavel} & RF1 & PASS \\
+    \addlinespace[2pt]
+    14 & \texttt{Gateway\allowbreak{}Failover\allowbreak{}Test} & \texttt{failover\allowbreak{}Transparente\allowbreak{}Com\allowbreak{}Barrel\allowbreak{}Caido} & --- & PASS \\
+    15 & \texttt{Gateway\allowbreak{}Failover\allowbreak{}Test} & \texttt{sem\allowbreak{}Barrels\allowbreak{}Lanca\allowbreak{}Remote\allowbreak{}Exception} & --- & PASS \\
+    \addlinespace[2pt]
+    16 & \texttt{Gateway\allowbreak{}Load\allowbreak{}Balancing\allowbreak{}Test} & \texttt{continua\allowbreak{}AServir\allowbreak{}Com\allowbreak{}Um\allowbreak{}So\allowbreak{}Barrel} & TF2 & PASS \\
+    17 & \texttt{Gateway\allowbreak{}Load\allowbreak{}Balancing\allowbreak{}Test} & \texttt{round\allowbreak{}Robin\allowbreak{}Distribui\allowbreak{}Pesquisas} & TF4 & PASS \\
+    18 & \texttt{Gateway\allowbreak{}Load\allowbreak{}Balancing\allowbreak{}Test} & \texttt{gateway\allowbreak{}Reinicia\allowbreak{}EServe\allowbreak{}Novos\allowbreak{}Pedidos} & TF6 & PASS \\
+    19 & \texttt{Gateway\allowbreak{}Load\allowbreak{}Balancing\allowbreak{}Test} & \texttt{listener\allowbreak{}Inalcancavel\allowbreak{}Nao\allowbreak{}Afeta\allowbreak{}Pesquisas} & TF6 & PASS \\
+    \addlinespace[2pt]
+    20 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{ordenacao\allowbreak{}Por\allowbreak{}In\allowbreak{}Links} & RF4 & PASS \\
+    21 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{conjuncao\allowbreak{}De\allowbreak{}Termos} & RF3 & PASS \\
+    22 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{paginas\allowbreak{}Seguintes} & RF7 & PASS \\
+    23 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{consulta\allowbreak{}De\allowbreak{}In\allowbreak{}Links} & RF5 & PASS \\
+    24 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{primeira\allowbreak{}Pagina} & RF7 & PASS \\
+    25 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{normalizacao\allowbreak{}De\allowbreak{}Pontuacao} & --- & PASS \\
+    \addlinespace[2pt]
+    26 & \texttt{Gateway\allowbreak{}Stats\allowbreak{}Test} & \texttt{estatisticas\allowbreak{}Listam\allowbreak{}Barrels} & --- & PASS \\
+    27 & \texttt{Gateway\allowbreak{}Stats\allowbreak{}Test} & \texttt{sem\allowbreak{}Alteracoes\allowbreak{}Nao\allowbreak{}Ha\allowbreak{}Notificacoes\allowbreak{}Periodicas} & --- & PASS \\
+    28 & \texttt{Gateway\allowbreak{}Stats\allowbreak{}Test} & \texttt{top\allowbreak{}Pesquisas\allowbreak{}ETempos\allowbreak{}Medios} & --- & PASS \\
+    29 & \texttt{Gateway\allowbreak{}Stats\allowbreak{}Test} & \texttt{registo\allowbreak{}Envia\allowbreak{}Estado\allowbreak{}Inicial} & --- & PASS \\
+    30 & \texttt{Gateway\allowbreak{}Stats\allowbreak{}Test} & \texttt{pesquisa\allowbreak{}Notifica\allowbreak{}Alteracao} & RF6 & PASS \\
+    \addlinespace[2pt]
+    31 & \texttt{Parallel\allowbreak{}Downloaders\allowbreak{}Test} & \texttt{downloaders\allowbreak{}Processam\allowbreak{}Em\allowbreak{}Paralelo\allowbreak{}Sem\allowbreak{}Duplicar} & TF5, TF7 & PASS \\
+    \addlinespace[2pt]
+    32 & \texttt{Recursive\allowbreak{}Crawl\allowbreak{}Test} & \texttt{indexa\allowbreak{}Todos\allowbreak{}Os\allowbreak{}Urls\allowbreak{}Descobertos} & RF2 & PASS \\
+    \addlinespace[2pt]
+    33 & \texttt{Replication\allowbreak{}Test} & \texttt{entrega\allowbreak{}Identica\allowbreak{}ATodas\allowbreak{}As\allowbreak{}Replicas} & TF1 & PASS \\
+    34 & \texttt{Replication\allowbreak{}Test} & \texttt{entregas\allowbreak{}Duplicadas\allowbreak{}Sao\allowbreak{}Idempotentes} & --- & PASS \\
+    35 & \texttt{Replication\allowbreak{}Test} & \texttt{replica\allowbreak{}Em\allowbreak{}Baixo\allowbreak{}Recebe\allowbreak{}Retransmissao} & --- & PASS \\
+    \addlinespace[2pt]
+    36 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{url\allowbreak{}Introduzido\allowbreak{}Pelo\allowbreak{}Utilizador\allowbreak{}Via\allowbreak{}Rmi} & --- & PASS \\
+    37 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{rejeita\allowbreak{}Urls\allowbreak{}Invalidos} & --- & PASS \\
+    38 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{take\allowbreak{}Remove\allowbreak{}Da\allowbreak{}Fila} & --- & PASS \\
+    39 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{url\allowbreak{}Sem\allowbreak{}Ack\allowbreak{}Sobrevive\allowbreak{}Ao\allowbreak{}Reinicio} & --- & PASS \\
+    40 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{aceita\allowbreak{}Http\allowbreak{}EIdempotente} & --- & PASS \\
+    41 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{enqueue\allowbreak{}All\allowbreak{}Ignora\allowbreak{}Invalidos} & --- & PASS \\
+    42 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{ack\allowbreak{}Remove\allowbreak{}Definitivamente} & --- & PASS \\
+    \bottomrule
+\end{longtable}
 
-    \smallskip
-    \footnotesize
-    ``PASS'' = verificado pela bateria automática indicada na coluna \emph{Cobertura};
-    a coluna mostra o ponto da checklist e a classe de teste. Todas as classes criam um
-    RMI Registry isolado e não dependem da Internet. A cobertura ponto a ponto está em
-    \texttt{docs/checklist-cobertura.md} e o tutorial de execução em
-    \texttt{docs/TESTES.md}.
-\end{table}
+\smallskip
+{\footnotesize
+--- assinala testes de suporte e de regressão sem ponto directo na checklist
+(contribuem para M4). Execução de 31/10/2026: 42 testes, 42 PASS,
+0 falhas, 0 erros e 0 ignorados.}
+\endgroup

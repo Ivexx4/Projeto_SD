@@ -1,19 +1,14 @@
-\chapter{RPC/RMI Gateway e Fila de URLs}
+\chapter{Gateway e Fila de URLs}
+\label{cap:gateway}
 
-\section{Desenho e Responsabilidades}
-A \texttt{GatewayServer} é o nó central de coordenação do \googol{}. Não guarda informação sobre o índice de pesquisa, atuando como um intermediário leve (\emph{stateless} quanto ao índice) entre os clientes RMI, a fila de exploração e os \emph{Storage Barrels}.
+A Gateway descobre os Barrels no Registry, valida-os com \texttt{ping()} e distribui as pesquisas por \emph{round-robin}. Uma cache LRU (200 entradas, TTL de 30\,s) reduz a carga nos Barrels.
 
-\section{Fila de URLs Resiliente e Persistência}
-Para prevenir a perda de URLs a indexar em caso de reinício da Gateway, foi implementado um mecanismo de persistência síncrona em disco assente num \emph{append-log} com semântica \emph{at-least-once}:
+A fila de URLs usa um \emph{append-log} em disco (\texttt{urls\_queue.dat}) com semântica \emph{at-least-once}:
+
 \begin{enumerate}
-    \item \textbf{Adição (\texttt{enqueue} / \texttt{enqueueAll}):} valida o protocolo (\texttt{http}/\texttt{https}), adiciona o URL ao conjunto de pendentes e escreve a linha \texttt{+ <url>} no ficheiro configurado (\texttt{urls\_queue.dat} por omissão);
-    \item \textbf{Consumo (\texttt{take}):} retira o próximo URL e marca-o como \emph{in-flight}, sem o remover do estado durável;
-    \item \textbf{Confirmação (\texttt{ack}):} o Downloader confirma o processamento; só então é escrita a linha \texttt{- <url>} e o URL sai definitivamente da fila;
-    \item \textbf{Recuperação:} no arranque, os URLs \texttt{+} sem \texttt{-} correspondente voltam a ficar pendentes; URLs \emph{in-flight} cujo processamento exceda \texttt{queue.inflight.timeout.ms} são reenfileirados;
-    \item \textbf{Compactação (\emph{compaction}):} quando o limiar de operações é atingido ou durante o arranque, a Gateway reescreve o log mantendo todos os URLs ainda por confirmar.
+    \item \texttt{enqueue}/\texttt{enqueueAll}: valida \texttt{http}/\texttt{https} e escreve \texttt{+ <url>};
+    \item \texttt{take}: marca o URL \emph{in-flight} sem o remover do estado durável;
+    \item \texttt{ack}: escreve \texttt{- <url>}, removendo-o definitivamente;
+    \item arranque: os \texttt{+} sem \texttt{-} voltam a pendentes e os \emph{in-flight} acima de \texttt{queue.inflight.timeout.ms} são reenfileirados;
+    \item compactação: o log é reescrito no arranque e ao atingir um limiar de operações.
 \end{enumerate}
-
-Os parâmetros da fila, da cache e da paginação são lidos de \texttt{googol.properties} através de \texttt{GoogolConfig}, sem necessidade de recompilação.
-
-\section{Gestão de Desempenho e Cache}
-A Gateway reduz a carga nos Barrels através de uma cache sincronizada \emph{Least Recently Used} (LRU) configurada com limite de 200 entradas e tempo de vida (TTL) de 30 segundos. Apenas quando a consulta expira ou não consta na cache é que é feito o reencaminhamento do pedido para os Barrels.

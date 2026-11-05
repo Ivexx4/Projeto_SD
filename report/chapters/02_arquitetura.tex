@@ -1,46 +1,14 @@
 \chapter{Arquitetura}
 
-\section{Visão Geral}
-O sistema \googol{} é um motor de pesquisa distribuído baseado numa arquitetura orientada a componentes com invocação remota Java RMI. Foi desenvolvido no âmbito do trabalho prático de Sistemas Distribuídos (2026/27), suportando indexação automática de páginas Web, pesquisa por termos com ordenação por relevância e monitorização do sistema em tempo real. A arquitetura encontra-se organizada nos seguintes componentes principais:
+O \googol{} organiza-se em quatro programas:
 
 \begin{itemize}
-    \item \textbf{Gateway} (\texttt{GatewayServer}) -- Ponto de entrada único e transparente para os clientes. Coordena o sistema, efetua balanceamento de carga e \emph{failover} entre \emph{Storage Barrels}, gere a fila de URLs a indexar e fornece estatísticas em tempo real via \emph{callbacks};
-    \item \textbf{Storage Barrels} (\texttt{StorageBarrelServer}) -- Nós responsáveis por armazenar e manter o índice invertido em memória. Expostos via RMI pela interface \texttt{BarrelService}, respondem a pesquisas, consultas de ligações de entrada e fornecem o tamanho do índice;
-    \item \textbf{Downloaders} -- Componentes em paralelo para recolha de páginas Web, extração de texto/metadados e submissão para os Barrels através do mecanismo de \emph{reliable multicast};
-    \item \textbf{Cliente} (\texttt{GoogolClient}) -- Interface de consola para o utilizador, comunicando exclusivamente com a Gateway via RMI e apresentando alta tolerância a falhas com reconexão automática.
+    \item \textbf{Gateway} (\texttt{GatewayServer}) -- único ponto de entrada dos clientes; faz balanceamento de carga e \emph{failover}, aloja a fila de URLs e emite estatísticas por \emph{callback}. Não guarda o índice.
+    \item \textbf{Storage Barrels} (\texttt{StorageBarrelServer}, arranque em \texttt{BarrelNode}) -- réplicas do índice invertido em memória; servem pesquisas e métricas.
+    \item \textbf{Downloaders} (\texttt{DownloaderMain}) -- recolhem páginas em paralelo e enviam-nas aos Barrels por \emph{reliable multicast}.
+    \item \textbf{Cliente} (\texttt{GoogolClient}) -- consola interativa ligada exclusivamente à Gateway.
 \end{itemize}
 
-\section{Interfaces Remotas RMI}
-A comunicação entre componentes é totalmente realizada através de Java RMI, com interfaces bem definidas:
-\begingroup\sloppy
-\begin{description}
-    \item[\texttt{GatewayService}] Exposta pela Gateway para os clientes. Disponibiliza: \texttt{search(query, page)} (pesquisa paginada de 10 em 10 resultados), \texttt{getIncomingLinks(url)}, \texttt{indexUrl(url)}, \texttt{getStats()} e os métodos de subscrição de estatísticas em tempo real (\texttt{registerStatsListener} / \texttt{unregisterStatsListener}).
-    \item[\texttt{BarrelService}] Exposta por cada \emph{Storage Barrel} para a Gateway. Disponibiliza: \texttt{search(terms)}, \texttt{getIncomingLinks(url)}, \texttt{getIndexSize()}, \texttt{getBarrelStats()} e \texttt{ping()} (\emph{heartbeat}).
-    \item[\texttt{StatsListener}] Interface de \emph{callback} para notificação assíncrona aos clientes quando ocorrem alterações reais nas métricas do sistema.
-    \item[\texttt{UrlQueueService}] Exposta pela Gateway para os \emph{Downloaders}, permitindo gerir a fila de exploração via \texttt{enqueue}, \texttt{enqueueAll}, \texttt{take}, \texttt{ack} e \texttt{size}; \texttt{ack} fecha o ciclo \emph{at-least-once} da fila.
-\end{description}
-\endgroup
+Os parâmetros (fila, cache, paginação) vêm de \texttt{googol.properties} via \texttt{GoogolConfig}, sem recompilação.
 
-\section{Gateway}
-A Gateway atua como coordenador e não armazena o índice. As suas responsabilidades englobam:
-
-\subsection{Descoberta e Gestão de Barrels}
-Os Barrels registam-se no RMI Registry com o prefixo \texttt{BarrelService\_<id>}. A Gateway descobre-os dinamicamente consultando periodicamente o Registry e validando-os via \texttt{ping()}.
-
-\subsection{Balanceamento e Failover}
-Os pedidos à camada de indexação utilizam uma estratégia de \emph{round-robin} sobre a lista de Barrels ativos. Se ocorrer qualquer \texttt{RemoteException}, o Barrel em falha é removido imediatamente, reagendando-se a notificação de estatísticas e reenviando-se o pedido para o Barrel seguinte de forma transparente.
-
-\subsection{Cache de Pesquisas}
-Mantém uma cache \emph{LRU} com TTL configurável (30 segundos por omissão). Apenas a primeira consulta (\texttt{page == 0}) incrementa o contador de pesquisas populares. A paginação é efetuada sobre os resultados em cache ou obtidos via \emph{failover}.
-
-\subsection{Fila de URLs Resiliente e Persistente}
-A Gateway incorpora a fila de URLs (\texttt{UrlQueueService}) com sincronização concorrente e persistência em disco em log (\texttt{urls\_queue.dat}). As adições registam entradas \texttt{+} e apenas a confirmação (\texttt{ack}) regista a remoção \texttt{-}; um URL retirado mas não confirmado é recuperado no arranque ou após o \emph{timeout} de \emph{in-flight}. Periodicamente, ou no arranque, é efetuada a compactação do ficheiro, escrevendo todos os URLs ainda por confirmar.
-
-\subsection{Estatísticas e Callbacks}
-A Gateway calcula o instantâneo global (\texttt{SystemStats}): \emph{top} 10 pesquisas, Barrels ativos com tamanho do índice e tempo médio de resposta (em décimas de segundo). Notificações são enviadas por \emph{callback} apenas perante alterações efetivas (\texttt{equals}).
-
-\section{Storage Barrels e Índice}
-Cada \emph{Storage Barrel} mantém a sua réplica do índice local em memória (\texttt{BarrelIndex}), protegida com \texttt{ReentrantReadWriteLock} (\emph{thread-safe}). Armazena o índice invertido, metadados das páginas e o grafo de hiperligações de entrada (\emph{in-links}) e saída. A adição de páginas via \texttt{addPage} é idempotente.
-
-\section{Resumo}
-A Gateway centraliza a comunicação com os clientes e a gestão de tarefas, assegurando disponibilidade e resiliência com descoberta dinâmica, \emph{failover} transparente, cache e persistência da fila em disco.
+\textbf{Organização do código.} Todas as classes estão no pacote por omissão de \texttt{src/}: serviços e servidores (\texttt{GatewayServer}, \texttt{StorageBarrelServer}, \texttt{BarrelReceiverServer}), interfaces remotas (\texttt{GatewayService}, \texttt{BarrelService}, \texttt{UrlQueueService}, \texttt{StatsListener}, \texttt{BarrelReceiver}), lógica de negócio (\texttt{BarrelIndex}, \texttt{Downloader}, \texttt{ReliableMulticast}), classes de arranque (\texttt{BarrelNode}, \texttt{DownloaderMain}, \texttt{GoogolClient}) e objetos serializáveis trocados por RMI (\texttt{PageData}, \texttt{SearchPage}, \texttt{SearchResult}, \texttt{SystemStats}, \texttt{BarrelSnapshot}). Detalhes: Downloaders (cap.~3), replicação (cap.~4), índice (cap.~\ref{cap:barrels}), Gateway (cap.~\ref{cap:gateway}), RMI (cap.~\ref{cap:rmi}).

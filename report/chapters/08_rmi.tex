@@ -1,19 +1,24 @@
-\chapter{Mecanismos RMI e Callbacks}
+\chapter{RPC/RMI e Callbacks}
+\label{cap:rmi}
 
-\section{Serviços e Interfaces Remotas}
-A comunicação distribuída apoia-se em quatro interfaces RMI principais:
-\begin{itemize}
-    \item \texttt{GatewayService}: Ponto de entrada das operações do cliente;
-    \item \texttt{UrlQueueService}: Interface de gestão da fila de exploração pelos \emph{Downloaders}, com confirmação explícita (\texttt{ack}) do processamento de cada URL;
-    \item \texttt{BarrelService}: Interface exposta pelos \emph{Storage Barrels};
-    \item \texttt{StatsListener}: Interface de \emph{callback} para notificações do estado do sistema.
-\end{itemize}
+\section{Interfaces Remotas}
+\label{sec:interfaces}
 
-\section{Mecanismo de Callbacks de Estatísticas}
-A Gateway implementa o padrão \emph{Observer}/\emph{Callback} para notificação de estatísticas. Quando um cliente subscreve as métricas via \texttt{registerStatsListener}:
+\begin{description}
+    \item[\texttt{GatewayService}] (Gateway $\rightarrow$ clientes) \texttt{search}, \texttt{getIncomingLinks}, \texttt{indexUrl}, \texttt{getStats} e subscrição de estatísticas.
+    \item[\texttt{BarrelService}] (Barrels $\rightarrow$ Gateway) \texttt{search}, \texttt{getIncomingLinks}, \texttt{getIndexSize}, \texttt{getBarrelStats} e \texttt{ping}.
+    \item[\texttt{UrlQueueService}] (Gateway $\rightarrow$ Downloaders) \texttt{enqueue}, \texttt{enqueueAll}, \texttt{take}, \texttt{ack} e \texttt{size}.
+    \item[\texttt{StatsListener}] (cliente $\rightarrow$ Gateway) \emph{callback} \texttt{onStatsChanged}.
+\end{description}
+
+\section{Callbacks de Estatísticas}
+
+A Gateway aplica o padrão \emph{Observer}:
+
 \begin{enumerate}
-    \item O cliente envia a sua referência remota (\texttt{StatsListener});
-    \item A Gateway envia de imediato um \emph{snapshot} inicial das estatísticas (\texttt{SystemStats});
-    \item Um monitor em \emph{background} avalia periodicamente o estado do sistema. Se o novo estado for diferente do anterior (\texttt{!s.equals(lastStats)}), a Gateway invoca \texttt{onStatsChanged(s)} nos subscritores;
-    \item Se for detetada uma \texttt{RemoteException} ao notificar um cliente (cliente inalcançável), este é automaticamente removido da lista de subscritores.
+    \item o cliente envia o seu \texttt{StatsListener} (\texttt{registerStatsListener}) e recebe de imediato o estado inicial (\texttt{SystemStats});
+    \item um monitor invoca \texttt{onStatsChanged(s)} só quando o estado muda (\texttt{!s.equals(lastStats)}), sem refrescamento periódico;
+    \item subscritores inalcançáveis (\texttt{RemoteException}) são removidos.
 \end{enumerate}
+
+No cliente, o listener é desexportado (\texttt{unexportObject}) num bloco \texttt{finally} e num \emph{shutdown hook}.

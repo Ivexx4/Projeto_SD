@@ -1,1 +1,14 @@
-\chapter{03 downloaders}
+\chapter{Downloaders}
+
+Cada \texttt{Downloader} corre numa thread; vários em paralelo aumentam o desempenho. Ciclo de cada um:
+
+\begin{enumerate}
+    \item \texttt{take()} pede um URL à fila da Gateway; o URL sai dos pendentes, pelo que só um Downloader o recebe.
+    \item O URL é normalizado (sem espaços nem fragmento \texttt{\#}, só \texttt{http}/\texttt{https}) e registado num conjunto \emph{thread-safe} de visitados.
+    \item O jsoup (timeout de 10\,s) extrai título, citação (150 caracteres), palavras e links absolutos.
+    \item A página é entregue a todos os Barrels com \texttt{ReliableMulticast.send} (secção~\ref{sec:multicast}).
+    \item Os links novos voltam à fila com \texttt{enqueueAll} (3 tentativas).
+    \item \texttt{ack(url)} confirma o processamento (3 tentativas) no \texttt{finally}. Páginas inacessíveis ou não HTML são ignoradas e confirmadas.
+\end{enumerate}
+
+Se a Gateway ficar indisponível, o Downloader descarta o \emph{stub}, espera 2\,s e volta a procurá-la no Registry.

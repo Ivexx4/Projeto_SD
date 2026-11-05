@@ -1,36 +1,13 @@
 \chapter{Storage Barrels}
+\label{cap:barrels}
 
-\section{Conceito e Funções}
-
-Os \emph{Storage Barrels} são componentes responsáveis por manter o índice invertido do Googol em memória e responder às pesquisas da \emph{Gateway}. Cada Barrel é um servidor RMI que implementa a interface \texttt{BarrelService}, oferecendo operações de pesquisa, consulta de ligações de entrada, verificação de disponibilidade (\texttt{ping}) e obtenção do tamanho do índice.
-
-Cada instância é registada no RMI Registry com o nome \texttt{BarrelService\_<id>} e é descoberta dinamicamente pela \emph{Gateway}.
-
-\section{Estrutura do Índice (\texttt{BarrelIndex})}
-
-O \texttt{BarrelIndex} mantém, de forma thread-safe com \texttt{ReentrantReadWriteLock}, as seguintes estruturas:
+Cada Barrel é um servidor RMI (\texttt{BarrelService}) registado como \texttt{BarrelService\_<id>}, descoberto dinamicamente pela Gateway. O \texttt{BarrelIndex} protege com \texttt{ReentrantReadWriteLock} quatro estruturas:
 
 \begin{itemize}
-    \item \textbf{Índice invertido} (\texttt{invertedIndex}): mapeamento \emph{palavra} $\rightarrow$ conjunto de URLs que contêm essa palavra;
-    \item \textbf{Metadados de páginas} (\texttt{pages}): mapeamento \emph{URL} $\rightarrow$ \{título, citação\};
-    \item \textbf{Palavras por página} (\texttt{pageWords}): mapeamento \emph{URL} $\rightarrow$ conjunto de palavras indexadas (usado para remoção limpa aquando de reindexação);
-    \item \textbf{Grafo de hiperligações}: \texttt{outLinks} (\emph{origem} $\rightarrow$ destinos) e \texttt{incoming} (\emph{destino} $\rightarrow$ origens).
+    \item \textbf{índice invertido}: \emph{palavra} $\rightarrow$ URLs que a contêm;
+    \item \textbf{metadados}: \emph{URL} $\rightarrow$ \{título, citação\};
+    \item \textbf{palavras por página}, usadas na remoção limpa em reindexação;
+    \item \textbf{grafo de hiperligações}: \texttt{outLinks} e \texttt{incoming}.
 \end{itemize}
 
-A operação \texttt{addPage(url, title, citation, words, links)} é idempotente: remove qualquer registo anterior do mesmo URL antes de o adicionar, garantindo a consistência entre todas as estruturas. A pesquisa realiza a conjunção dos termos (interseção dos conjuntos correspondentes) e ordena os resultados por número de ligações de entrada (\emph{in-links}) em ordem decrescente, com desempate alfabético pelo URL.
-
-\section{Sincronização Automática ao Iniciar um Novo Barrel}
-
-Um dos requisitos importantes para a replicação é permitir que um novo \emph{Storage Barrel} arranque e fique imediatamente sincronizado com as réplicas já existentes, sem necessidade de reprocessar todo o conteúdo pelos \emph{Downloaders}.
-
-Para tal, foi implementado o seguinte mecanismo:
-
-\begin{enumerate}
-    \item \textbf{Snapshot do índice} -- Foi criada a classe \texttt{BarrelSnapshot}, serializável, que contém cópias profundas de todas as estruturas do índice (\texttt{pages}, \texttt{invertedIndex}, \texttt{pageWords}, \texttt{outLinks}, \texttt{incoming}). O \texttt{BarrelIndex} fornece métodos para exportação/importação do snapshot;
-    \item \textbf{Operações remotas} -- A interface \texttt{BarrelService} foi estendida com \texttt{getSnapshot()} e \texttt{applySnapshot(BarrelSnapshot)}. Cada \texttt{StorageBarrelServer} expõe estes métodos, permitindo a transferência remota do estado completo;
-    \item \textbf{Sincronização no arranque} -- Aquando do arranque, o \texttt{StorageBarrelServer} regista-se primeiro no RMI Registry. De seguida, invoca \texttt{syncFromExistingBarrel()}, que pesquisa outros \emph{Barrels} com prefixo \texttt{BarrelService\_} diferentes do seu próprio ID, obtém um snapshot do primeiro disponível através de \texttt{getSnapshot()} e aplica-o localmente com \texttt{applySnapshot()}. Se já existir algum conteúdo local ou não existirem outras réplicas, a sincronização é ignorada. Se for fornecido o parâmetro opcional para povoamento com dados sintéticos, este só é aplicado caso o índice continue vazio após a sincronização.
-\end{enumerate}
-
-Este mecanismo garante que todas as réplicas mantêm o mesmo estado do índice, permitindo que a \emph{Gateway} distribua pesquisas por qualquer Barrel ativo (\emph{round-robin}) sem inconsistências, mesmo após adição dinâmica de novas réplicas ao sistema.
-
-O comportamento é validado automaticamente por \texttt{BarrelSyncTest}: um Barrel novo copia as 25 páginas de uma réplica existente (índice invertido e in-links), um Barrel reiniciado recupera o estado após uma queda, um índice local com conteúdo não é sobrescrito e a Gateway pesquisa no Barrel sincronizado sem distinguir réplicas. O \texttt{ReplicationTest} complementa a validação do \emph{multicast} com entrega idêntica, retransmissão e idempotência.
+\texttt{addPage} é idempotente: remove o registo anterior do URL antes de o inserir. A pesquisa faz a interseção dos termos e ordena por número de \emph{in-links} decrescente, com desempate alfabético pelo URL.

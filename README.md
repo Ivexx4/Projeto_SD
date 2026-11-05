@@ -15,7 +15,7 @@ Quatro programas, comunicando por Java RMI:
 | Cliente RMI | `GoogolClient`, `SearchPage`, `SearchResult`, `SystemStats`, `StatsListener` | Consola de pesquisa, indexação, in-links e estatísticas em tempo real |
 | Configuração | `GoogolConfig`, `googol.properties` | Parâmetros sem recompilação |
 
-O relatório detalhado está em `report/main.tex` (PDF em `report/main.pdf`).
+O relatório detalhado está em `report/main.tex` (PDF em `main.pdf`).
 
 ## 2. Requisitos
 
@@ -108,7 +108,7 @@ da Gateway:
 java -Djava.rmi.server.hostname=192.168.1.11 -cp "target/classes;target/dependency/*" BarrelNode 2 1099 192.168.1.10
 ```
 
-O guia completo de execução em duas máquinas está em `docs/TESTES.md`.
+O guia completo de execução em duas máquinas está em `test/TESTES.md`.
 
 Se tiveres compilado pelo método alternativo (`javac`), usa `-cp "out;lib/*"`
 (Windows) ou `-cp "out:lib/*"` (Linux/macOS).
@@ -290,13 +290,13 @@ instância real do Googol. Os testes cobrem:
 
 O relatório de execução fica em `target/surefire-reports/`. O tutorial completo
 (correr um teste, interpretar resultados, acrescentar testes e executar os
-procedimentos manuais da defesa) está em `docs/TESTES.md`; a cobertura ponto a
+procedimentos manuais da defesa) está em `test/TESTES.md`; a cobertura ponto a
 ponto está em `docs/checklist-cobertura.md` e a tabela do relatório em
 `report/tables/testes.tex`.
 
 ## 10. Distribuição de tarefas
 
-Ver `report/tables/distribuicao_tarefas.tex` e `report/main.pdf`.
+Ver `report/tables/distribuicao_tarefas.tex` e `main.pdf`.
 
 - **Elemento 1 (Gonçalo Lopes):** Downloaders, análise HTML com jsoup, reliable multicast
   e recetores dos Barrels.
@@ -322,7 +322,7 @@ estado limpo sobrevive a um reinício da Gateway.
 - Os comandos da secção 4 assumem Registry, Gateway e Barrels na mesma máquina. Para
   várias máquinas, o `BarrelNode` aceita o host do Registry como terceiro argumento e
   deve definir-se `-Djava.rmi.server.hostname` nas máquinas que exportam objetos RMI
-  (procedimento completo em `docs/TESTES.md`).
+  (procedimento completo em `test/TESTES.md`).
 - O URL de uma página que falhe definitivamente é confirmado (`ack`) e não é retentado
   indefinidamente; apenas falhas de processo são recuperadas pelo timeout.
 - A exploração segue todos os links `http(s)` alcançáveis, sem limite de profundidade
