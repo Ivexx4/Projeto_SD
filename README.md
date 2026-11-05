@@ -106,6 +106,9 @@ Linux/macOS: trocar `;` por `:` no classpath.
 O quinto argumento opcional do `DownloaderMain` é o ID inicial, útil para
 identificar processos em máquinas diferentes (por exemplo, usar `1` num processo
 e `2` no outro).
+Os Downloaders também descobrem automaticamente novos recetores
+`BarrelReceiver_*` registados no Registry, sem precisarem de reiniciar; o Barrel
+recém-iniciado sincroniza primeiro as páginas existentes por snapshot.
 
 O `BarrelNode` aceita um terceiro argumento opcional com o host do RMI Registry
 (por omissão `localhost`). Se correr noutra máquina, regista-se através da Gateway,
@@ -263,8 +266,14 @@ registada: `StorageBarrelServer.syncFromExistingBarrel(registry)` procura os nom
 `getSnapshot()`/`applySnapshot()`. O mecanismo é usado tanto por `StorageBarrelServer`
 como por `BarrelNode`, pelo que um Barrel reiniciado após uma avaria recupera o estado
 sem reprocessar a Web. Se o índice local já tiver páginas, a sincronização é ignorada
-para não sobrescrever dados. Os testes `BarrelSyncTest` (6) e `ReplicationTest` (3)
+para não sobrescrever dados. Os testes `BarrelSyncTest` (6) e `ReplicationTest` (4)
 cobrem este comportamento.
+
+O multicast atualiza dinamicamente a lista de destinos ao consultar o Registry em
+cada envio e durante a retransmissão. Assim, um Downloader que já esteja a correr
+também entrega páginas a um Barrel registado depois do seu arranque; não é necessário
+reiniciá-lo nem atualizar a lista de IDs no comando. Esta descoberta cobre páginas
+novas; o snapshot inicial do Barrel novo recupera o histórico.
 
 ## 8. Gateway, failover e estatísticas (Elemento 2)
 
@@ -294,7 +303,7 @@ Downloaders nem de acesso à Internet depois de as dependências estarem em cach
 .\mvnw.cmd test
 ```
 
-A bateria tem **47 testes em 13 classes**. Cada teste cria um RMI Registry isolado
+A bateria tem **43 testes em 12 classes**. Cada teste cria um RMI Registry isolado
 num porto livre e um ficheiro de fila temporário, pelo que não interfere com uma
 instância real do Googol. Os testes cobrem:
 

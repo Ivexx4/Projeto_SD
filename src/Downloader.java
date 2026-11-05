@@ -29,7 +29,6 @@ public class Downloader implements Runnable {
     private static final long IDLE_MS = 1000;
     private static final long RECONNECT_MS = 2000;
 
-    private final int id;
     private final String host;
     private final int port;
     private final Set<String> visited;
@@ -40,14 +39,13 @@ public class Downloader implements Runnable {
     /**
      * Cria um Downloader.
      *
-     * @param id        número deste Downloader (só para mensagens de log)
+     * @param id        identificador deste Downloader
      * @param host      máquina onde está o RMI Registry
      * @param port      porto do RMI Registry
      * @param visited   conjunto partilhado de URLs já visitados (tem de ser thread-safe)
      * @param multicast emissor que entrega as páginas aos Barrels
      */
     public Downloader(int id, String host, int port, Set<String> visited, ReliableMulticast multicast) {
-        this.id = id;
         this.host = host;
         this.port = port;
         this.visited = visited;
@@ -68,7 +66,7 @@ public class Downloader implements Runnable {
                 url = queue().take();
             } catch (RemoteException | NotBoundException e) {
                 queue = null; // volta a procurar a Gateway no Registry
-                System.err.println("[Downloader " + id + "] Gateway indisponível, a tentar de novo...");
+                System.err.println("[Downloader] Gateway indisponível, a tentar de novo...");
                 pause(RECONNECT_MS);
                 continue;
             }
@@ -102,9 +100,9 @@ public class Downloader implements Runnable {
 
             multicast.send(new PageData(url, title, citation, new ArrayList<>(words), new ArrayList<>(links)));
             enqueueNew(links);
-            System.out.printf("[Downloader %d] %s (%d palavras, %d links)%n", id, url, words.size(), links.size());
+            System.out.printf("[Downloader] %s (%d palavras, %d links)%n", url, words.size(), links.size());
         } catch (IOException | RuntimeException e) { // página inacessível, não-HTML, URL mal formado...
-            System.err.println("[Downloader " + id + "] ignorado " + url + " (" + e.getClass().getSimpleName() + ")");
+            System.err.println("[Downloader] ignorado " + url + " (" + e.getClass().getSimpleName() + ")");
         } finally {
             // At-least-once: se este processo morrer antes daqui, a Gateway reenfileira o URL.
             ack(url);
@@ -125,7 +123,7 @@ public class Downloader implements Runnable {
                 pause(RECONNECT_MS);
             }
         }
-        System.err.println("[Downloader " + id + "] não foi possível devolver " + fresh.size() + " links à fila");
+        System.err.println("[Downloader] não foi possível devolver " + fresh.size() + " links à fila");
     }
 
     /**
@@ -142,7 +140,7 @@ public class Downloader implements Runnable {
                 pause(RECONNECT_MS);
             }
         }
-        System.err.println("[Downloader " + id + "] ack falhou para " + url + " (será reenfileirado pela Gateway)");
+        System.err.println("[Downloader] ack falhou para " + url + " (será reenfileirado pela Gateway)");
     }
 
     /** Obtém (e guarda) o stub da fila. A Gateway implementa também {@link UrlQueueService}. */

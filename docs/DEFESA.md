@@ -81,7 +81,7 @@ java -cp "target/classes;target/dependency/*" DownloaderMain localhost 1099 4 1,
 **Terminal 6 — cliente**
 
 ```powershell
-java -cp "target/classes;target/dependency/*" GoogolClient localhost 1099
+java -cp "target/classes;target/dependency/*" GoogolClient ip-gateway localhost 1099
 ```
 
 No menu do cliente, demonstrar:
@@ -189,6 +189,10 @@ No cliente, usar as opções `1` e `4` para confirmar que a pesquisa funciona e
 que as estatísticas mostram os três Barrels. Os Downloaders aparecem como
 `Downloader 1` e `Downloader 2` nos respetivos terminais; o último argumento
 define o ID inicial de cada processo.
+Os Downloaders descobrem automaticamente novos `BarrelReceiver_*` no Registry;
+não é necessário reiniciá-los quando um Barrel é registado. Páginas antigas são
+recuperadas pelo snapshot inicial do Barrel novo; páginas seguintes são enviadas
+automaticamente pelos Downloaders em execução.
 
 ## 4. Demonstração de sincronização de um Barrel novo
 
@@ -205,8 +209,10 @@ ativo:
    ```
 
 4. Confirmar na consola do Barrel 2 a mensagem de sincronização automática.
-5. No cliente, escolher `4` e confirmar que os três Barrels estão ativos; repetir
-   uma pesquisa para verificar a disponibilidade dos resultados.
+5. Não reiniciar os Downloaders. Ao indexar uma página nova, confirmar que o
+   Barrel 2 também a recebe; o multicast descobre o recetor registado no Registry.
+6. No cliente, escolher `4` e confirmar que os Barrels ativos incluem o novo
+   Barrel; repetir uma pesquisa para verificar a disponibilidade dos resultados.
 
 Para fazer esta demonstração em duas máquinas, seguir a secção 3, mas adiar o
 arranque do Barrel 2. Depois de indexar e confirmar uma página através do cliente,

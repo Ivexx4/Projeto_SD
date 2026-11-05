@@ -5,6 +5,7 @@ import java.rmi.registry.Registry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -28,7 +29,9 @@ import java.util.concurrent.TimeUnit;
  *   <li><b>Ordem</b>: a fila de pendentes guarda só a versão mais recente de cada URL,
  *       por isso uma versão antiga nunca é reenviada por cima de uma nova.</li>
  * </ol>
- * O conjunto de réplicas é fixo e conhecido (por omissão, duas: "1" e "2").
+ * Os IDs passados no arranque são mantidos como destinos esperados, e os recetores
+ * {@code BarrelReceiver_*} registados posteriormente no Registry são descobertos
+ * automaticamente no envio seguinte e durante a tarefa de retransmissão.
  * Limitação: os pendentes vivem em memória; se o Downloader terminar com pendentes por
  * entregar, a réplica em falta só os recupera através do {@link BarrelReceiver#snapshot()} da outra.
  */
@@ -38,7 +41,7 @@ public class ReliableMulticast implements AutoCloseable {
 
     private final String host;
     private final int port;
-    private final List<String> replicaIds;
+    private final Set<String> replicaIds = ConcurrentHashMap.newKeySet();
     private final Map<String, BarrelReceiver> stubs = new ConcurrentHashMap<>();
     private final Map<String, Map<String, PageData>> pending = new ConcurrentHashMap<>(); // réplica -> URL -> página
     private final ScheduledExecutorService retrier = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -52,8 +55,9 @@ public class ReliableMulticast implements AutoCloseable {
      *
      * @param host       máquina onde está o RMI Registry
      * @param port       porto do RMI Registry
-     * @param replicaIds identificadores das réplicas (ex.: "1", "2"), que correspondem
-     *                   aos nomes {@code BarrelReceiver_<id>} no Registry
+     * @param replicaIds identificadores esperados (ex.: "1", "2"), que correspondem
+     *                   aos nomes {@code BarrelReceiver_<id>} no Registry; outros
+     *                   recetores registados são descobertos automaticamente
      */
     public ReliableMulticast(String host, int port, List<String> replicaIds) {
         this(host, port, replicaIds, RETRY_PERIOD_MS);
@@ -68,14 +72,15 @@ public class ReliableMulticast implements AutoCloseable {
      *
      * @param host          máquina onde está o RMI Registry
      * @param port          porto do RMI Registry
-     * @param replicaIds    identificadores das réplicas
+     * @param replicaIds    identificadores iniciais das réplicas; novas réplicas
+     *                      registadas no Registry são descobertas automaticamente
      * @param retryPeriodMs período entre tentativas de retransmissão, em milissegundos
      */
     public ReliableMulticast(String host, int port, List<String> replicaIds, long retryPeriodMs) {
         this.host = host;
         this.port = port;
-        this.replicaIds = List.copyOf(replicaIds);
-        for (String id : this.replicaIds) pending.put(id, new ConcurrentHashMap<>());
+        this.replicaIds.addAll(replicaIds);
+        for (String id : replicaIds) pending.put(id, new ConcurrentHashMap<>());
         long period = Math.max(1, retryPeriodMs);
         retrier.scheduleWithFixedDelay(this::retryPending, period, period, TimeUnit.MILLISECONDS);
     }
@@ -96,7 +101,8 @@ public class ReliableMulticast implements AutoCloseable {
      * @param page página a difundir
      */
     public void send(PageData page) {
-        for (String id : replicaIds) {
+        refreshReplicas();
+        for (String id : new ArrayList<>(replicaIds)) {
             if (tryDeliver(id, page)) {
                 pending.get(id).remove(page.url()); // já entregue: descarta versão antiga pendente
             } else {
@@ -139,11 +145,34 @@ public class ReliableMulticast implements AutoCloseable {
         return r;
     }
 
+    /**
+     * Descobre recetores que foram registados no Registry depois do arranque do Downloader.
+     * Os IDs inicialmente configurados continuam a ser tentados mesmo quando ainda não
+     * estão registados, para preservar a retransmissão de páginas pendentes.
+     */
+    private void refreshReplicas() {
+        try {
+            Registry registry = LocateRegistry.getRegistry(host, port);
+            for (String name : registry.list()) {
+                if (name == null || !name.startsWith(BarrelNode.RECEIVER_PREFIX)) continue;
+                String id = name.substring(BarrelNode.RECEIVER_PREFIX.length());
+                if (id.isBlank()) continue;
+                replicaIds.add(id);
+                pending.computeIfAbsent(id, ignored -> new ConcurrentHashMap<>());
+            }
+        } catch (RemoteException e) {
+            System.err.println("[multicast] não foi possível atualizar a lista de Barrels: "
+                    + e.getMessage());
+        }
+    }
+
     /** Tarefa periódica: retransmite os pendentes de cada réplica até haver ACK. */
     private void retryPending() {
         try {
-            for (String id : replicaIds) {
+            refreshReplicas();
+            for (String id : new ArrayList<>(replicaIds)) {
                 Map<String, PageData> queue = pending.get(id);
+                if (queue == null) continue;
                 for (PageData p : new ArrayList<>(queue.values())) {
                     if (tryDeliver(id, p)) queue.remove(p.url(), p);
                     else break; // réplica ainda em baixo: tenta no próximo ciclo

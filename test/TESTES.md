@@ -35,10 +35,10 @@ Linux/macOS:
 ./mvnw test
 ```
 
-A bateria tem **47 testes** em 13 classes. No fim deve aparecer algo como:
+A bateria tem **43 testes** em 12 classes. No fim deve aparecer algo como:
 
 ```text
-[INFO] Tests run: 47, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 43, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
 ```
 
@@ -107,7 +107,6 @@ Select-String -Path target\surefire-reports\*.txt -Pattern 'FAILURE|ERROR'
 | Classe | Testes | O que valida |
 |---|---:|---|
 | `BarrelSyncTest` | 6 | Novo Barrel sincroniza; Barrel reiniciado recupera estado |
-| `ChecklistTraceabilityTest` | 5 | O manifesto cobre os 34 pontos e as referências existem |
 | `CleanStateTest` | 2 | Limpeza do índice e da fila antes da defesa |
 | `ConfigPropertiesTest` | 4 | Chaves, valores e leitura de `../googol.properties` |
 | `EndToEndIndexingTest` | 1 | Cliente → Gateway → Downloader → 2 Barrels → pesquisa |
@@ -117,7 +116,7 @@ Select-String -Path target\surefire-reports\*.txt -Pattern 'FAILURE|ERROR'
 | `GatewayStatsTest` | 5 | Estatísticas e callbacks |
 | `ParallelDownloadersTest` | 1 | Downloaders em paralelo e entrega exatamente uma vez |
 | `RecursiveCrawlTest` | 1 | Indexação iterativa/recursiva |
-| `ReplicationTest` | 3 | Reliable multicast: identidade, retransmissão, idempotência |
+| `ReplicationTest` | 4 | Reliable multicast: identidade, retransmissão, descoberta dinâmica, idempotência |
 | `UrlQueueTest` | 7 | Validação, persistência e semântica at-least-once |
 
 Quase todas as classes estendem `GatewayTestSupport`, que oferece:

@@ -74,6 +74,26 @@ class ReplicationTest extends GatewayTestSupport {
     }
 
     @Test
+    @DisplayName("Descobre uma réplica registada depois do arranque do Downloader")
+    void descobreReplicaRegistadaDepoisDoArranque() throws Exception {
+        BarrelIndex idx1 = new BarrelIndex();
+        BarrelIndex idx3 = new BarrelIndex();
+        bindReceiver("1", idx1);
+
+        try (ReliableMulticast multicast = multicast(50, "1")) {
+            bindReceiver("3", idx3);
+            multicast.send(page(1));
+
+            assertEquals(0, multicast.pendingCount(),
+                    "A réplica descoberta deve receber a página imediatamente");
+        }
+
+        assertEquals(1, idx1.size(), "A réplica 1 deve receber a página");
+        assertEquals(1, idx3.size(),
+                "A réplica 3 deve ser descoberta sem reiniciar o emissor");
+    }
+
+    @Test
     @DisplayName("Entregar a mesma página duas vezes não duplica dados (idempotência)")
     void entregasDuplicadasSaoIdempotentes() throws Exception {
         BarrelIndex idx = new BarrelIndex();
