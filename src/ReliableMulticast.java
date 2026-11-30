@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <h2>Algoritmo</h2>
  * <ol>
- *   <li><b>Envio</b>: para cada réplica, o emissor chama {@link BarrelReceiver#deliver(PageData)}.
+ *   <li><b>Envio</b>: para cada réplica, o emissor chama {@link Barrel#deliver(PageData)}.
  *       Se a chamada RMI volta sem exceção, esse retorno é o ACK da réplica.</li>
  *   <li><b>Omissão</b>: se a chamada falha (RemoteException ou réplica não registada),
  *       a página fica numa fila de pendentes dessa réplica.</li>
@@ -30,10 +30,10 @@ import java.util.concurrent.TimeUnit;
  *       por isso uma versão antiga nunca é reenviada por cima de uma nova.</li>
  * </ol>
  * Os IDs passados no arranque são mantidos como destinos esperados, e os recetores
- * {@code BarrelReceiver_*} registados posteriormente no Registry são descobertos
+ * registados posteriormente no Registry são descobertos
  * automaticamente no envio seguinte e durante a tarefa de retransmissão.
  * Limitação: os pendentes vivem em memória; se o Downloader terminar com pendentes por
- * entregar, a réplica em falta só os recupera através do {@link BarrelReceiver#snapshot()} da outra.
+ * entregar, a réplica em falta só os recupera através do {@link Barrel#snapshot()} da outra.
  */
 public class ReliableMulticast implements AutoCloseable {
     /** Período por omissão entre tentativas de retransmissão (ms). */

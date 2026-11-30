@@ -43,12 +43,15 @@ public class BarrelServer extends UnicastRemoteObject implements Barrel {
     }
     @Override
     public void deliver(PageData page) throws RemoteException {
-        index.addPage(page);
+        if (page == null) return;
+        getIndex().addPage(page.url(), page.title(), page.citation(), page.words(), page.links());
     }
     @Override
     public List<PageData> snapshot() throws RemoteException {
         return index.getAllPages();
     }
+
+    public BarrelIndex getIndex() { return index; }
 
     public String getBarrelId() { return barrelId; }
 

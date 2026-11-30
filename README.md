@@ -9,8 +9,8 @@ Quatro programas, comunicando por Java RMI:
 | Componente | Classe(s) | Responsabilidade |
 |---|---|---|
 | RPC/RMI Gateway | `GatewayServer`, `GatewayService`, `UrlQueueService` | Ponto de entrada dos clientes; fila de URLs, cache LRU, round-robin, failover, estatísticas e callbacks |
-| Storage Barrel | `StorageBarrelServer`, `BarrelService`, `BarrelIndex`, `BarrelSnapshot` | Réplica do índice invertido e do grafo de ligações; pesquisa e in-links |
-| Recetor de multicast | `BarrelReceiver`, `BarrelReceiverServer`, `BarrelNode`, `ReliableMulticast` | Receção das páginas enviadas pelos Downloaders e sincronização por snapshot |
+| Barrel | `BarrelServer`, `Barrel`, `BarrelIndex`, `BarrelSnapshot` | Réplica unificada do índice invertido e do grafo de ligações; pesquisa e receção de dados (substitui antigos `StorageBarrelServer`, `BarrelReceiverServer`, `BarrelNode`) |
+| Recetor de multicast | `ReliableMulticast` | Sincronização por snapshot e retransmissão de páginas |
 | Downloader | `Downloader`, `DownloaderMain`, `PageData` | Descarga/análise HTML com jsoup, indexação e descoberta recursiva de URLs |
 | Cliente RMI | `GoogolClient`, `SearchPage`, `SearchResult`, `SystemStats`, `StatsListener` | Consola de pesquisa, indexação, in-links e estatísticas em tempo real |
 | Configuração | `GoogolConfig`, `googol.properties` | Parâmetros sem recompilação |
@@ -89,10 +89,10 @@ Windows:
 # 1. Gateway (cria o RMI Registry)
 java -cp "target/classes;target/dependency/*" GatewayServer 1099
 
-# 2. Storage Barrels (com recetor de multicast)
-java -cp "target/classes;target/dependency/*" BarrelNode 1 1099
-java -cp "target/classes;target/dependency/*" BarrelNode 2 1099
-java -cp "target/classes;target/dependency/*" BarrelNode 3 1099
+# 2. Barrels (unificados: pesquisa + receção + sincronização)
+java -cp "target/classes;target/dependency/*" BarrelServer 1 1099
+java -cp "target/classes;target/dependency/*" BarrelServer 2 1099
+java -cp "target/classes;target/dependency/*" BarrelServer 3 1099
 
 # 3. Downloaders (4 threads, réplicas 1, 2 e 3)
 java -cp "target/classes;target/dependency/*" DownloaderMain localhost 1099 4 1,2,3 1
@@ -106,18 +106,18 @@ Linux/macOS: trocar `;` por `:` no classpath.
 O quinto argumento opcional do `DownloaderMain` é o ID inicial, útil para
 identificar processos em máquinas diferentes (por exemplo, usar `1` num processo
 e `2` no outro).
-Os Downloaders também descobrem automaticamente novos recetores
-`BarrelReceiver_*` registados no Registry, sem precisarem de reiniciar; o Barrel
+Os Downloaders também descobrem automaticamente novos Barrels
+`Barrel_*` registados no Registry, sem precisarem de reiniciar; o Barrel
 recém-iniciado sincroniza primeiro as páginas existentes por snapshot.
 
-O `BarrelNode` aceita um terceiro argumento opcional com o host do RMI Registry
+O `BarrelServer` aceita um terceiro argumento opcional com o host do RMI Registry
 (por omissão `localhost`). Se correr noutra máquina, regista-se através da Gateway,
 porque o Registry RMI padrão não aceita `rebind` remoto. Para autorizar essa
 operação, define o mesmo segredo não vazio em `barrel.registration.token` nos
 ficheiros `googol.properties` das duas máquinas:
 
 ```powershell
-java "-Djava.rmi.server.hostname=192.168.1.11" -cp "target/classes;target/dependency/*" BarrelNode 2 1099 192.168.1.10
+java "-Djava.rmi.server.hostname=192.168.1.11" -cp "target/classes;target/dependency/*" BarrelServer 2 1099 192.168.1.10
 ```
 
 O guia completo de execução em duas máquinas está em `test/TESTES.md`.
@@ -134,23 +134,23 @@ Escolher apenas um comando por terminal; cada processo fica em execução.
 .\mvnw.cmd exec:java
 ```
 
-Ou, para arrancar o `BarrelNode`:
+Ou, para arrancar um Barrel:
 
 ```powershell
-.\mvnw.cmd exec:java -Dexec.mainClass=BarrelNode
+.\mvnw.cmd exec:java -Dexec.mainClass=BarrelServer
 ```
 
 Para testar a Gateway sem Downloaders, pode arrancar-se um Barrel isolado com dados
 sintéticos (25 páginas, termo comum `pesquisa`), um por terminal:
 
 ```powershell
-java -cp "target/classes;target/dependency/*" StorageBarrelServer 1 1099 25
+java -cp "target/classes;target/dependency/*" BarrelServer 1 1099 25
 ```
 
 Num segundo terminal:
 
 ```powershell
-java -cp "target/classes;target/dependency/*" StorageBarrelServer 2 1099 25
+java -cp "target/classes;target/dependency/*" BarrelServer 2 1099 25
 ```
 
 ## 5. Configuração (`googol.properties`)
@@ -254,17 +254,16 @@ alcançáveis ficam indexadas e a fila termina vazia.
 
 ## 7. Replicação do índice e reliable multicast (Elemento 1)
 
-Cada Downloader entrega a página a **todas** as réplicas via `BarrelReceiver.deliver()`.
+Cada Downloader entrega a página a **todas** as réplicas via `Barrel.deliver()`.
 O retorno sem exceção funciona como ACK. Se uma réplica estiver em baixo, a página fica
 pendente numa fila por réplica e é retransmitida a cada 2 s até ser confirmada. A entrega
 é idempotente (`BarrelIndex.addPage` substitui a versão anterior do mesmo URL), pelo que
 duplicados e reenvios não corrompem o índice.
 
 No arranque, um Barrel vazio sincroniza-se automaticamente com uma réplica já
-registada: `StorageBarrelServer.syncFromExistingBarrel(registry)` procura os nomes
-`BarrelService_*`, obtém o primeiro snapshot com conteúdo e aplica-o localmente com
-`getSnapshot()`/`applySnapshot()`. O mecanismo é usado tanto por `StorageBarrelServer`
-como por `BarrelNode`, pelo que um Barrel reiniciado após uma avaria recupera o estado
+registada: `BarrelServer.syncFromExistingBarrel(registry)` procura os nomes
+`Barrel_`, obtém o primeiro snapshot com conteúdo e aplica-o localmente com
+`getSnapshot()`/`applySnapshot()`. O mecanismo é usado por `BarrelServer`, pelo que um Barrel reiniciado após uma avaria recupera o estado
 sem reprocessar a Web. Se o índice local já tiver páginas, a sincronização é ignorada
 para não sobrescrever dados. Os testes `BarrelSyncTest` (6) e `ReplicationTest` (4)
 cobrem este comportamento.
@@ -277,7 +276,7 @@ novas; o snapshot inicial do Barrel novo recupera o histórico.
 
 ## 8. Gateway, failover e estatísticas (Elemento 2)
 
-- **Descoberta/balanceamento:** Barrels registados como `BarrelService_<id>` são
+- **Descoberta/balanceamento:** Barrels registados como `Barrel_<id>` são
   descobertos no Registry e validados por `ping()`; os pedidos são distribuídos em
   round-robin.
 - **Failover:** qualquer `RemoteException` retira o Barrel da lista ativa e o pedido é
@@ -351,7 +350,7 @@ estado limpo sobrevive a um reinício da Gateway.
   de uma réplica existente por snapshot (X4), mas não existe persistência local em
   disco para o caso de nenhuma réplica estar disponível.
 - Os comandos da secção 4 assumem Registry, Gateway e Barrels na mesma máquina. Para
-  várias máquinas, o `BarrelNode` aceita o host do Registry como terceiro argumento e
+  várias máquinas, o `BarrelServer` aceita o host do Registry como terceiro argumento e
   deve definir-se `-Djava.rmi.server.hostname` nas máquinas que exportam objetos RMI
   (procedimento completo em `test/TESTES.md`).
 - O URL de uma página que falhe definitivamente é confirmado (`ack`) e não é retentado

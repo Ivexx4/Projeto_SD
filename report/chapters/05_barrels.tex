@@ -1,7 +1,7 @@
-\chapter{Storage Barrels}
+\chapter{Barrels}
 \label{cap:barrels}
 
-Cada Barrel é um servidor RMI (\texttt{BarrelService}) registado como \texttt{BarrelService\_<id>}, descoberto dinamicamente pela Gateway. O \texttt{BarrelIndex} protege com \texttt{ReentrantReadWriteLock} quatro estruturas:
+Cada Barrel é um servidor RMI (\texttt{Barrel}) registado como \texttt{Barrel\_<id>}, descoberto dinamicamente pela Gateway. O \texttt{BarrelIndex} protege com \texttt{ReentrantReadWriteLock} quatro estruturas:
 
 \begin{itemize}
     \item \textbf{índice invertido}: \emph{palavra} $\rightarrow$ URLs que a contêm;
@@ -11,3 +11,5 @@ Cada Barrel é um servidor RMI (\texttt{BarrelService}) registado como \texttt{B
 \end{itemize}
 
 \texttt{addPage} é idempotente: remove o registo anterior do URL antes de o inserir. A pesquisa faz a interseção dos termos e ordena por número de \emph{in-links} decrescente, com desempate alfabético pelo URL.
+
+O \texttt{BarrelServer} consolida as responsabilidades de pesquisa (\texttt{search}, \texttt{getIncomingLinks}, \texttt{getIndexSize}, \texttt{getBarrelStats}, \texttt{ping}) e de receção de páginas (\texttt{deliver}, \texttt{snapshot}, \texttt{getSnapshot}, \texttt{applySnapshot}) numa única classe, eliminando a separação anterior entre \texttt{StorageBarrelServer}, \texttt{BarrelReceiverServer} e \texttt{BarrelNode}.

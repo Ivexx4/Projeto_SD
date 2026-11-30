@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * A Gateway não armazena o índice; atua como coordenadora, balanceadora e monitora:
  *
  * <ul>
- *   <li><b>Descoberta</b>: os Barrels são descobertos dinamicamente no RMI Registry (prefixo "BarrelService_*")
+ *   <li><b>Descoberta</b>: os Barrels são descobertos dinamicamente no RMI Registry (prefixo {@code Barrel_})
  *       e validados com ping().</li>
  *   <li><b>Balanceamento</b>: distribuição de pedidos em round-robin sobre os Barrels ativos.</li>
  *   <li><b>Failover transparente</b>: se um Barrel falhar (RemoteException, ConnectException) a meio de um pedido,
@@ -50,12 +50,12 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     private final long inFlightTimeoutMs;
 
     /**
-     * Interface funcional interna para encapsular invocações remotas a um {@link BarrelService}.
+     * Interface funcional interna para encapsular invocações remotas a um {@link Barrel}.
      *
      * @param <T> Tipo de retorno da chamada
      */
     private interface BarrelCall<T> {
-        T call(BarrelService b) throws RemoteException;
+        T call(Barrel b) throws RemoteException;
     }
 
     /**
@@ -67,7 +67,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     private static Registry registryRef; // referência forte ao registry criado localmente
 
     private final Registry registry;
-    private final Map<String, BarrelService> barrels = new ConcurrentHashMap<>();
+    private final Map<String, Barrel> barrels = new ConcurrentHashMap<>();
     private final Map<String, Integer> sizes = new ConcurrentHashMap<>();
     private final Map<String, long[]> timing = new ConcurrentHashMap<>(); // barrel -> {nº pedidos, soma ms}
     private final Map<String, Integer> queryCounts = new ConcurrentHashMap<>();
@@ -221,7 +221,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
                 int start = Math.floorMod(roundRobin.getAndIncrement(), names.size());
                 for (int i = 0; i < names.size(); i++) {
                     String name = names.get((start + i) % names.size());
-                    BarrelService b = barrels.get(name);
+                    Barrel b = barrels.get(name);
                     if (b == null) continue;
                     long t0 = System.nanoTime();
                     try {
@@ -257,13 +257,13 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
 
     /**
      * Sincroniza a lista de Barrels ativos com o RMI Registry.
-     * Remove entradas inativas e valida instâncias ativas através de {@link BarrelService#ping()}.
+     * Remove entradas inativas e valida instâncias ativas através de {@link Barrel#ping()}.
      */
     private synchronized void refreshBarrels() {
         try {
             Set<String> bound = new HashSet<>();
             for (String n : registry.list()) {
-                if (n.startsWith(StorageBarrelServer.NAME_PREFIX)) {
+                if (n.startsWith(BarrelServer.NAME_PREFIX)) {
                     bound.add(n);
                 }
             }
@@ -283,7 +283,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
                     }
                 }
                 try {
-                    BarrelService b = (BarrelService) registry.lookup(n);
+                    Barrel b = (Barrel) registry.lookup(n);
                     if (b.ping()) {
                         barrels.put(n, b);
                         sizes.put(n, b.getIndexSize());
@@ -618,35 +618,22 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     }
 
     @Override
-    public synchronized void registerBarrel(String id, BarrelService barrel,
-                                             BarrelReceiver receiver, String token)
+    public synchronized void registerBarrel(String id, Barrel barrel, String token)
             throws RemoteException {
         validateBarrelRegistration(id, token);
-        if (barrel == null || receiver == null || !barrel.ping()) {
-            throw new RemoteException("Barrel ou recetor inválido/inacessível.");
+        if (barrel == null || !barrel.ping()) {
+            throw new RemoteException("Barrel inválido/inacessível.");
         }
 
-        String receiverName = BarrelNode.RECEIVER_PREFIX + id;
-        String barrelName = StorageBarrelServer.NAME_PREFIX + id;
-        registry.rebind(receiverName, receiver);
-        try {
-            registry.rebind(barrelName, barrel);
-        } catch (RemoteException e) {
-            try {
-                registry.unbind(receiverName);
-            } catch (Exception cleanupError) {
-                e.addSuppressed(cleanupError);
-            }
-            throw e;
-        }
+        String barrelName = BarrelServer.NAME_PREFIX + id;
+        registry.rebind(barrelName, barrel);
         System.out.println("Barrel " + id + " registado remotamente no Registry.");
     }
 
     @Override
     public synchronized void unregisterBarrel(String id, String token) throws RemoteException {
         validateBarrelRegistration(id, token);
-        unbindIfPresent(BarrelNode.RECEIVER_PREFIX + id);
-        unbindIfPresent(StorageBarrelServer.NAME_PREFIX + id);
+        unbindIfPresent(BarrelServer.NAME_PREFIX + id);
         System.out.println("Barrel " + id + " removido do Registry.");
     }
 
@@ -759,7 +746,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
         try {
             refreshBarrels();
             boolean changed = false;
-            for (Map.Entry<String, BarrelService> e : new ArrayList<>(barrels.entrySet())) {
+            for (Map.Entry<String, Barrel> e : new ArrayList<>(barrels.entrySet())) {
                 try {
                     int sz = e.getValue().getIndexSize();
                     Integer prev = sizes.put(e.getKey(), sz);

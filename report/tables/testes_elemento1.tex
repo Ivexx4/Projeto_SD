@@ -1,0 +1,24 @@
+\begin{table}[H]
+    \centering
+    \caption{Ensaios do Elemento~1 no sistema completo}
+    \label{tab:testes_elemento1}
+    \small
+    \begin{tabular}{@{}cp{7.4cm}ccp{3.4cm}@{}}
+        \toprule
+        \textbf{\#} & \textbf{Descrição do teste} & \textbf{Resp.} & \textbf{Execução} & \textbf{Resultado} \\
+        \midrule
+        8  & Indexação idêntica nas duas réplicas via multicast (sistema completo: Gateway, 2 Barrels, Downloaders, cliente) & E1 & Manual & PASS (187 páginas em cada Barrel) \\
+        9  & Barrel desligado durante a indexação; retransmissão quando regressa & E1 & Automática & PASS \\
+        10 & Barrel reiniciado sincroniza o índice com a réplica ativa & E1 & Automática & PASS \\
+        11 & Downloaders em paralelo sem duplicação de processamento & E1 & Automática & PASS \\
+        \bottomrule
+    \end{tabular}
+
+    \smallskip
+    \footnotesize
+    A linha 8 foi executada manualmente no sistema completo. As linhas 9--11
+    correspondem aos cenários equivalentes executados pela bateria automática
+    (\texttt{ReplicationTest}, \texttt{BarrelSyncTest} e
+    \texttt{ParallelDownloadersTest}); não foram repetidas manualmente em duas
+    máquinas.
+\end{table}

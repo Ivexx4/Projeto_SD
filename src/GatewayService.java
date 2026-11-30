@@ -71,12 +71,11 @@ public interface GatewayService extends Remote {
      * Necessário porque o Registry RMI padrão não aceita operações de escrita remotas.
      *
      * @param id identificador da réplica autorizado em {@code barrel.replicas}
-     * @param barrel serviço remoto de pesquisa
-     * @param receiver recetor remoto de páginas
+     * @param barrel serviço remoto unificado
      * @param token segredo de registo partilhado entre os dois computadores
      * @throws RemoteException se a autenticação ou o registo falhar
      */
-    void registerBarrel(String id, BarrelService barrel, BarrelReceiver receiver, String token)
+    void registerBarrel(String id, Barrel barrel, String token)
             throws RemoteException;
 
     /**

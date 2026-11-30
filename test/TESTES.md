@@ -260,17 +260,17 @@ aberto e avance para o terminal seguinte.
    ```
 2. Arrancar o primeiro Barrel:
    ```powershell
-   java -cp "target/classes;target/dependency/*" BarrelNode 1 1099
+   java -cp "target/classes;target/dependency/*" BarrelServer 1 1099
    ```
 3. Arrancar um Downloader e indexar alguns URLs pelo cliente. Confirme com uma
    pesquisa que existem resultados.
 4. Arrancar o segundo Barrel:
    ```powershell
-   java -cp "target/classes;target/dependency/*" BarrelNode 2 1099
+   java -cp "target/classes;target/dependency/*" BarrelServer 2 1099
    ```
 5. Na consola do Barrel 2 deve aparecer:
    ```text
-   Sincronização automática: índice copiado de BarrelService_1 (N páginas).
+   Sincronização automática: índice copiado de Barrel_1 (N páginas).
    Barrel 2 sincronizado com uma réplica existente.
    ```
 6. No cliente, a opção `4` (estatísticas) deve mostrar os dois Barrels com o
@@ -305,10 +305,10 @@ pede à Gateway que o registe no Registry local; o Registry RMI padrão não ace
 java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" GatewayServer 1099
 
 # 2. Barrel 1 (regista-se no Registry local da máquina 1)
-java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" BarrelNode 1 1099
+java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" BarrelServer 1 1099
 
 # 3. Barrel 3 (também fica no Registry local)
-java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" BarrelNode 3 1099
+java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" BarrelServer 3 1099
 
 # 4. Downloader 1 (liga-se à Gateway da máquina 1)
 java -cp "target/classes;target/dependency/*" DownloaderMain 172.20.10.3 1099 1 1,2,3 1
@@ -318,7 +318,7 @@ java -cp "target/classes;target/dependency/*" DownloaderMain 172.20.10.3 1099 1 
 
 ```powershell
 # 1. Barrel 2: anuncia o IP desta máquina e regista-se na Gateway da máquina 1
-java "-Djava.rmi.server.hostname=172.20.10.2" -cp "target/classes;target/dependency/*" BarrelNode 2 1099 172.20.10.3
+java "-Djava.rmi.server.hostname=172.20.10.2" -cp "target/classes;target/dependency/*" BarrelServer 2 1099 172.20.10.3
 
 # 2. Downloader 2 (ID diferente do Downloader 1)
 java -cp "target/classes;target/dependency/*" DownloaderMain 172.20.10.3 1099 1 1,2,3 2

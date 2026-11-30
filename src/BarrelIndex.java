@@ -211,8 +211,8 @@ public class BarrelIndex {
                 String url = e.getKey();
                 String[] meta = e.getValue();
                 all.add(new PageData(url, meta[0], meta[1],
-                        pageWords.getOrDefault(url, Collections.emptySet()),
-                        outLinks.getOrDefault(url, Collections.emptySet())));
+                        new ArrayList<>(pageWords.getOrDefault(url, Collections.emptySet())),
+                        new ArrayList<>(outLinks.getOrDefault(url, Collections.emptySet()))));
             }
             return all;
         } finally {

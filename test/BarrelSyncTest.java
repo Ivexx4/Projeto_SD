@@ -6,14 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Testes da sincronização automática de um novo Storage Barrel.
+ * Testes da sincronização automática de um novo Barrel.
  * <p>
- * Cobrem o ponto da checklist «Novo storage barrel sincroniza-se com os existentes»
+ * Cobrem o ponto da checklist «Novo barrel sincroniza-se com os existentes»
  * e a recuperação de estado de um Barrel que arranca vazio depois de uma avaria.
  * O cenário usa o mesmo RMI Registry isolado dos restantes testes: o Barrel existente
  * recebe dados sintéticos e o novo Barrel copia o índice via
- * {@link StorageBarrelServer#syncFromExistingBarrel(java.rmi.registry.Registry)}.
- * </p>
+ * {@link BarrelServer#syncFromExistingBarrel(java.rmi.registry.Registry)}.
  */
 class BarrelSyncTest extends GatewayTestSupport {
 
@@ -22,8 +21,8 @@ class BarrelSyncTest extends GatewayTestSupport {
     @Test
     @DisplayName("Um novo Barrel copia todo o índice da réplica já existente")
     void novoBarrelSincronizaIndiceComExistente() throws Exception {
-        StorageBarrelServer origem = startBarrel("1", 25, TERM);
-        StorageBarrelServer novo = startBarrel("2", 0, "irrelevante");
+        BarrelServer origem = startBarrel("1", 25, TERM);
+        BarrelServer novo = startBarrel("2", 0, "irrelevante");
 
         assertTrue(novo.syncFromExistingBarrel(registry),
                 "O novo Barrel deve sincronizar a partir da réplica 1");
@@ -42,13 +41,13 @@ class BarrelSyncTest extends GatewayTestSupport {
     @DisplayName("Um Barrel que reinicia após avaria recupera o estado da outra réplica")
     void barrelReiniciadoRecuperaEstado() throws Exception {
         startBarrel("1", 12, TERM);
-        StorageBarrelServer vitima = startBarrel("2", 12, TERM);
+        BarrelServer vitima = startBarrel("2", 12, TERM);
 
         // Simula uma avaria: o Barrel 2 desaparece do Registry e o objeto remoto é desexportado.
         stopBarrel(vitima);
 
         // O processo do Barrel 2 arranca de novo, com o índice vazio.
-        StorageBarrelServer reiniciado = startBarrel("2", 0, "irrelevante");
+        BarrelServer reiniciado = startBarrel("2", 0, "irrelevante");
         assertEquals(0, reiniciado.getIndex().size(), "O Barrel reiniciado começa vazio");
 
         assertTrue(reiniciado.syncFromExistingBarrel(registry),
@@ -62,7 +61,7 @@ class BarrelSyncTest extends GatewayTestSupport {
     @Test
     @DisplayName("Sem outra réplica com conteúdo a sincronização não altera o Barrel")
     void semReplicaDeOrigemNaoSincroniza() throws Exception {
-        StorageBarrelServer unico = startBarrel("1", 0, "irrelevante");
+        BarrelServer unico = startBarrel("1", 0, "irrelevante");
 
         assertFalse(unico.syncFromExistingBarrel(registry),
                 "Sem outra réplica não há nada para sincronizar");
@@ -73,7 +72,7 @@ class BarrelSyncTest extends GatewayTestSupport {
     @DisplayName("A sincronização não sobrescreve um índice local com conteúdo")
     void naoSobrescreveIndiceLocal() throws Exception {
         startBarrel("1", 10, TERM);
-        StorageBarrelServer local = startBarrel("2", 3, TERM);
+        BarrelServer local = startBarrel("2", 3, TERM);
 
         assertFalse(local.syncFromExistingBarrel(registry),
                 "Um Barrel que já tem páginas não deve ser substituído");
@@ -85,7 +84,7 @@ class BarrelSyncTest extends GatewayTestSupport {
     @DisplayName("A Gateway pesquisa no Barrel sincronizado sem distinguir réplicas")
     void gatewayPesquisaNoBarrelSincronizado() throws Exception {
         startBarrel("1", 25, TERM);
-        StorageBarrelServer novo = startBarrel("2", 0, "irrelevante");
+        BarrelServer novo = startBarrel("2", 0, "irrelevante");
         assertTrue(novo.syncFromExistingBarrel(registry), "A réplica 2 deve ficar sincronizada");
 
         startGateway();
@@ -101,7 +100,7 @@ class BarrelSyncTest extends GatewayTestSupport {
     @Test
     @DisplayName("Um Registry nulo é tratado como ausência de réplicas")
     void registryNuloNaoFalha() throws Exception {
-        StorageBarrelServer barrel = startBarrel("1", 2, TERM);
+        BarrelServer barrel = startBarrel("1", 2, TERM);
         assertFalse(barrel.syncFromExistingBarrel(null),
                 "Sem Registry não há sincronização possível");
         assertEquals(2, barrel.getIndex().size(), "O índice local permanece intacto");

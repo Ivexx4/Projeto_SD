@@ -51,7 +51,7 @@ class GatewayStatsTest extends GatewayTestSupport {
         SystemStats stats = gateway.getStats();
 
         assertEquals(2, stats.getBarrelIndexSizes().size(), "Devem ser listados os 2 Barrels");
-        assertEquals(12, stats.getBarrelIndexSizes().get(StorageBarrelServer.NAME_PREFIX + "1"),
+        assertEquals(12, stats.getBarrelIndexSizes().get(BarrelServer.NAME_PREFIX + "1"),
                 "O índice do Barrel 1 tem 12 páginas");
     }
 

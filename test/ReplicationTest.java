@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>
  * Validam os pontos da checklist «A informação é idêntica em todos os storage
  * barrels» e «Omissão/falha de Barrel durante multicast com retransmissão».
- * Cada teste usa um Registry isolado e recetores {@link BarrelReceiverServer}
+ * Cada teste usa um Registry isolado e recetores {@link BarrelServer}
  * reais, sem precisar de Downloaders nem de acesso à rede externa.
  * </p>
  */
@@ -120,8 +120,12 @@ class ReplicationTest extends GatewayTestSupport {
     }
 
     private void bindReceiver(String id, BarrelIndex index) throws Exception {
-        BarrelReceiverServer receiver = track(new BarrelReceiverServer(index));
-        registry.rebind(BarrelNode.RECEIVER_PREFIX + id, receiver);
+        BarrelServer barrel = new BarrelServer(id) {
+            @Override
+            public BarrelIndex getIndex() { return index; }
+        };
+        track(barrel);
+        registry.rebind(BarrelServer.NAME_PREFIX + id, barrel);
     }
 
     /**

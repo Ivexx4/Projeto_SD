@@ -19,8 +19,8 @@ class GatewayFailoverTest extends GatewayTestSupport {
 
     private static final String TERM = "resiliencia";
 
-    private StorageBarrelServer barrel1;
-    private StorageBarrelServer barrel2;
+    private BarrelServer barrel1;
+    private BarrelServer barrel2;
 
     @BeforeEach
     void startCluster() throws Exception {
@@ -50,15 +50,15 @@ class GatewayFailoverTest extends GatewayTestSupport {
                 fail("O failover lançou exceção para '" + term + "'", e);
             }
             served = true;
-            if (!gateway.getStats().getBarrelIndexSizes().containsKey(StorageBarrelServer.NAME_PREFIX + "1")) {
+            if (!gateway.getStats().getBarrelIndexSizes().containsKey(BarrelServer.NAME_PREFIX + "1")) {
                 break;
             }
         }
 
         assertTrue(served, "Pelo menos uma pesquisa foi servida com o Barrel 1 caído");
-        assertFalse(gateway.getStats().getBarrelIndexSizes().containsKey(StorageBarrelServer.NAME_PREFIX + "1"),
+        assertFalse(gateway.getStats().getBarrelIndexSizes().containsKey(BarrelServer.NAME_PREFIX + "1"),
                 "O Barrel 1 caído deve ser removido das estatísticas");
-        assertTrue(gateway.getStats().getBarrelIndexSizes().containsKey(StorageBarrelServer.NAME_PREFIX + "2"),
+        assertTrue(gateway.getStats().getBarrelIndexSizes().containsKey(BarrelServer.NAME_PREFIX + "2"),
                 "O Barrel 2 deve manter-se ativo nas estatísticas");
     }
 

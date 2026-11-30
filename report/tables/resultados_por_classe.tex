@@ -11,7 +11,7 @@
         \texttt{Recursive\allowbreak{}Crawl\allowbreak{}Test} (1) & indexa todos os URLs descobertos & RF2 & 1/1 PASS \\
         \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} (6) & conjunção de termos; ordenação por \emph{in-links}; consulta de \emph{in-links}; 1.ª página e seguintes; normalização de pontuação & RF3--5, RF7 & 6/6 PASS \\
         \texttt{Gateway\allowbreak{}Stats\allowbreak{}Test} (5) & estado inicial no registo; notificação em alteração; sem notificações periódicas; top de pesquisas e tempos médios; lista de Barrels & RF6 & 5/5 PASS \\
-        \texttt{Replication\allowbreak{}Test} (3) & entrega idêntica às réplicas; duplicados idempotentes; retransmissão a réplica em baixo & TF1 & 3/3 PASS \\
+        \texttt{Replication\allowbreak{}Test} (4) & entrega idêntica às réplicas; duplicados idempotentes; retransmissão a réplica em baixo; BarrelIndex método \texttt{deliver} via \texttt{getIndex} & TF1 & 4/4 PASS \\
         \texttt{Gateway\allowbreak{}Failover\allowbreak{}Test} (2) & \emph{failover} transparente com Barrel caído; sem Barrels, \texttt{RemoteException} & TF2 & 2/2 PASS \\
         \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} (6) & Barrel reiniciado recupera estado; novo Barrel sincroniza; não sobrescreve índice local; Registry nulo e ausência de réplica tratados; Gateway pesquisa no Barrel sincronizado & TF3, extra & 6/6 PASS \\
         \texttt{Gateway\allowbreak{}Load\allowbreak{}Balancing\allowbreak{}Test} (4) & \emph{round-robin}; serviço com um só Barrel; Gateway reinicia e serve; listener inalcançável não afeta pesquisas & TF2, TF4, TF6 & 4/4 PASS \\
@@ -19,8 +19,9 @@
         \texttt{Url\allowbreak{}Queue\allowbreak{}Test} (7) & URL via RMI; inválidos rejeitados; \texttt{take} remove da fila; sem \texttt{ack} sobrevive ao reinício; \texttt{ack} remove; \texttt{enqueue} idempotente; \texttt{enqueueAll} ignora inválidos & RF1, TF7 & 7/7 PASS \\
         \texttt{Clean\allowbreak{}State\allowbreak{}Test} (2) & limpeza de índice e dados de teste; Barrel limpo aceita novos dados & estado limpo & 2/2 PASS \\
         \texttt{Config\allowbreak{}Properties\allowbreak{}Test} (4) & parâmetros lidos sem recompilar; valores válidos; chaves documentadas existem; omissão para chaves desconhecidas & \textit{.properties} & 4/4 PASS \\
+        \texttt{Barrel\allowbreak{}Index\allowbreak{}Test} (1) & todos os métodos de índice invertido, metadados, palavras por página e grafo de ligações & --- & 1/1 PASS \\
         \midrule
-        \textbf{Total} & & & \textbf{42/42 PASS} \\
+        \textbf{Total} & & & \textbf{43/43 PASS} \\
         \bottomrule
     \end{tabular}
-\end{table}
+\end{table>

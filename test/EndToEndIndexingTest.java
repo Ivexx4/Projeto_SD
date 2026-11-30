@@ -39,8 +39,8 @@ class EndToEndIndexingTest extends GatewayTestSupport {
 
     private HttpServer http;
     private String baseUrl;
-    private StorageBarrelServer barrel1;
-    private StorageBarrelServer barrel2;
+    private BarrelServer barrel1;
+    private BarrelServer barrel2;
     private ReliableMulticast multicast;
     private Downloader downloader;
     private Thread downloaderThread;
@@ -70,13 +70,9 @@ class EndToEndIndexingTest extends GatewayTestSupport {
         http.start();
         baseUrl = "http://127.0.0.1:" + http.getAddress().getPort();
 
-        // Duas réplicas completas: serviço de pesquisa + recetor de multicast.
+        // Duas réplicas completas com interface Barrel unificada.
         barrel1 = startBarrel("1", 0, "irrelevante");
         barrel2 = startBarrel("2", 0, "irrelevante");
-        registry.rebind(BarrelNode.RECEIVER_PREFIX + "1",
-                track(new BarrelReceiverServer(barrel1.getIndex())));
-        registry.rebind(BarrelNode.RECEIVER_PREFIX + "2",
-                track(new BarrelReceiverServer(barrel2.getIndex())));
 
         startGateway();
 
@@ -140,17 +136,17 @@ class EndToEndIndexingTest extends GatewayTestSupport {
         assertTrue(await(() -> estatisticasAtualizadas(3), 6_000),
                 "As estatísticas devem refletir o tamanho atual do índice das réplicas");
         assertEquals(3, gateway.getStats().getBarrelIndexSizes()
-                .get(StorageBarrelServer.NAME_PREFIX + "1"), "A réplica 1 reporta 3 páginas");
+                .get(BarrelServer.NAME_PREFIX + "1"), "A réplica 1 reporta 3 páginas");
         assertEquals(3, gateway.getStats().getBarrelIndexSizes()
-                .get(StorageBarrelServer.NAME_PREFIX + "2"), "A réplica 2 reporta 3 páginas");
+                .get(BarrelServer.NAME_PREFIX + "2"), "A réplica 2 reporta 3 páginas");
     }
 
     private boolean estatisticasAtualizadas(int paginas) {
         try {
             return gateway.getStats().getBarrelIndexSizes()
-                    .getOrDefault(StorageBarrelServer.NAME_PREFIX + "1", -1) == paginas
+                    .getOrDefault(BarrelServer.NAME_PREFIX + "1", -1) == paginas
                     && gateway.getStats().getBarrelIndexSizes()
-                    .getOrDefault(StorageBarrelServer.NAME_PREFIX + "2", -1) == paginas;
+                    .getOrDefault(BarrelServer.NAME_PREFIX + "2", -1) == paginas;
         } catch (Exception e) {
             return false;
         }
@@ -168,7 +164,7 @@ class EndToEndIndexingTest extends GatewayTestSupport {
         }
     }
 
-    private static boolean indexContem(StorageBarrelServer barrel, String termo) {
+    private static boolean indexContem(BarrelServer barrel, String termo) {
         return !barrel.getIndex().search(new String[]{termo}).isEmpty();
     }
 

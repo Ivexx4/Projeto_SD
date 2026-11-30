@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Testes de balanceamento de carga e recuperação da Gateway.
  * <p>
  * Cobrem os pontos da checklist «Balanceamento da carga nas pesquisas sobre os
- * storage barrels», «Serviço correto se funcionar pelo menos um storage barrel e a
+ * barrels», «Serviço correto se funcionar pelo menos um barrel e a
  * gateway» e «A gateway recupera de quaisquer avarias internas». São usados Barrels
  * de teste que contam as pesquisas recebidas, o que torna o round-robin observável.
  * </p>
@@ -34,9 +34,9 @@ class GatewayLoadBalancingTest extends GatewayTestSupport {
         assertEquals(4, barrel1.searches.get(), "O Barrel 1 deve receber metade das 8 pesquisas");
         assertEquals(4, barrel2.searches.get(), "O Barrel 2 deve receber a outra metade");
         assertEquals(10, gateway.getStats().getBarrelIndexSizes()
-                .get(StorageBarrelServer.NAME_PREFIX + "1"), "O tamanho do índice é reportado");
+                .get(BarrelServer.NAME_PREFIX + "1"), "O tamanho do índice é reportado");
         assertEquals(20, gateway.getStats().getBarrelIndexSizes()
-                .get(StorageBarrelServer.NAME_PREFIX + "2"), "O tamanho do índice é reportado");
+                .get(BarrelServer.NAME_PREFIX + "2"), "O tamanho do índice é reportado");
     }
 
     @Test
@@ -97,12 +97,12 @@ class GatewayLoadBalancingTest extends GatewayTestSupport {
 
     private CountingBarrel registerCountingBarrel(String id, int size) throws Exception {
         CountingBarrel barrel = track(new CountingBarrel(size));
-        registry.rebind(StorageBarrelServer.NAME_PREFIX + id, barrel);
+        registry.rebind(BarrelServer.NAME_PREFIX + id, barrel);
         return barrel;
     }
 
-    /** Barrel mínimo que conta as pesquisas recebidas. */
-    private static final class CountingBarrel extends UnicastRemoteObject implements BarrelService {
+    /** Barrel mínimo que conta as pesquisas recebidas. Implementa a interface Barrel unificada. */
+    private static final class CountingBarrel extends UnicastRemoteObject implements Barrel {
         private final int size;
         private final AtomicInteger searches = new AtomicInteger();
 
@@ -145,6 +145,16 @@ class GatewayLoadBalancingTest extends GatewayTestSupport {
         @Override
         public void applySnapshot(BarrelSnapshot snapshot) {
             // Não usado nestes testes.
+        }
+
+        @Override
+        public void deliver(PageData page) {
+            // Não usado nestes testes.
+        }
+
+        @Override
+        public List<PageData> snapshot() {
+            return List.of();
         }
     }
 

@@ -6,10 +6,12 @@
 
 \begin{description}
     \item[\texttt{GatewayService}] (Gateway $\rightarrow$ clientes) \texttt{search}, \texttt{getIncomingLinks}, \texttt{indexUrl}, \texttt{getStats} e subscrição de estatísticas.
-    \item[\texttt{BarrelService}] (Barrels $\rightarrow$ Gateway) \texttt{search}, \texttt{getIncomingLinks}, \texttt{getIndexSize}, \texttt{getBarrelStats} e \texttt{ping}.
+    \item[\texttt{Barrel}] (Barrels $\rightarrow$ Gateway) \texttt{search}, \texttt{getIncomingLinks}, \texttt{getIndexSize}, \texttt{getBarrelStats}, \texttt{ping}, \texttt{deliver}, \texttt{snapshot}, \texttt{getSnapshot}, \texttt{applySnapshot}.
     \item[\texttt{UrlQueueService}] (Gateway $\rightarrow$ Downloaders) \texttt{enqueue}, \texttt{enqueueAll}, \texttt{take}, \texttt{ack} e \texttt{size}.
     \item[\texttt{StatsListener}] (cliente $\rightarrow$ Gateway) \emph{callback} \texttt{onStatsChanged}.
 \end{description}
+
+A interface \texttt{Barrel} unifica as operações de pesquisa (\texttt{BarrelService} anterior) e de receção de páginas (\texttt{BarrelReceiver} anterior) num único contrato remoto, simplificando a arquitetura.
 
 \section{Callbacks de Estatísticas}
 

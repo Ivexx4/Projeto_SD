@@ -24,7 +24,7 @@ class CleanStateTest extends GatewayTestSupport {
     @Test
     @DisplayName("Limpar o índice dos Barrels e a fila da Gateway devolve o sistema ao estado limpo")
     void limparIndiceEDadosDeTeste() throws Exception {
-        StorageBarrelServer barrel = startBarrel("1", 15, TERM);
+        BarrelServer barrel = startBarrel("1", 15, TERM);
         startGateway();
         gateway.indexUrl("https://exemplo.sd/novo");
         gateway.indexUrl("https://exemplo.sd/outro");
@@ -56,7 +56,7 @@ class CleanStateTest extends GatewayTestSupport {
     @Test
     @DisplayName("Depois da limpeza o Barrel aceita e indexa novos dados normalmente")
     void barrelLimpoAceitaNovosDados() throws Exception {
-        StorageBarrelServer barrel = startBarrel("1", 10, TERM);
+        BarrelServer barrel = startBarrel("1", 10, TERM);
         barrel.getIndex().clear();
 
         barrel.getIndex().addPage("https://exemplo.sd/defesa", "Página da defesa",

@@ -47,7 +47,7 @@ class ParallelDownloadersTest extends GatewayTestSupport {
 
     private HttpServer http;
     private String baseUrl;
-    private StorageBarrelServer barrel;
+    private BarrelServer barrel;
     private CountingReceiver receiver;
     private ReliableMulticast multicast;
     private Set<String> visited;
@@ -88,7 +88,7 @@ class ParallelDownloadersTest extends GatewayTestSupport {
 
         barrel = startBarrel("1", 0, "irrelevante");
         receiver = track(new CountingReceiver(barrel.getIndex()));
-        registry.rebind(BarrelNode.RECEIVER_PREFIX + "1", receiver);
+        registry.rebind(BarrelServer.NAME_PREFIX + "1_recv", receiver);
         startGateway();
 
         visited = ConcurrentHashMap.newKeySet();
@@ -163,8 +163,9 @@ class ParallelDownloadersTest extends GatewayTestSupport {
         return sb.append("</body></html>").toString();
     }
 
-    /** Recetor que conta as entregas por URL, para provar que não há duplicação. */
-    private static final class CountingReceiver extends UnicastRemoteObject implements BarrelReceiver {
+    /** Recetor que conta as entregas por URL, para provar que não há duplicação.
+     * Implementa a interface Barrel unificada (substitui BarrelReceiver). */
+    private static final class CountingReceiver extends UnicastRemoteObject implements Barrel {
         private final BarrelIndex index;
         private final Map<String, Integer> deliveries = new ConcurrentHashMap<>();
 
@@ -181,7 +182,25 @@ class ParallelDownloadersTest extends GatewayTestSupport {
 
         @Override
         public List<PageData> snapshot() {
-            return List.of();
+            return index.getAllPages();
+        }
+
+        // Métodos de pesquisa (delegam ao index)
+        @Override
+        public List<SearchResult> search(String[] terms) { return index.search(terms); }
+        @Override
+        public List<String> getIncomingLinks(String url) { return index.incomingLinks(url); }
+        @Override
+        public int getIndexSize() { return index.size(); }
+        @Override
+        public String getBarrelStats() { return "CountingReceiver, " + index.size() + " páginas."; }
+        @Override
+        public boolean ping() { return true; }
+        @Override
+        public BarrelSnapshot getSnapshot() { return BarrelSnapshot.fromIndex(index); }
+        @Override
+        public void applySnapshot(BarrelSnapshot snapshot) {
+            if (snapshot != null) index.importSnapshot(snapshot);
         }
     }
 }

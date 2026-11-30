@@ -4,11 +4,11 @@ O \googol{} organiza-se em quatro programas:
 
 \begin{itemize}
     \item \textbf{Gateway} (\texttt{GatewayServer}) -- único ponto de entrada dos clientes; faz balanceamento de carga e \emph{failover}, aloja a fila de URLs e emite estatísticas por \emph{callback}. Não guarda o índice.
-    \item \textbf{Storage Barrels} (\texttt{StorageBarrelServer}, arranque em \texttt{BarrelNode}) -- réplicas do índice invertido em memória; servem pesquisas e métricas.
+    \item \textbf{Barrels} (\texttt{BarrelServer}) -- réplicas unificadas do índice invertido em memória; servem pesquisas, métricas e recebem páginas por RMI (substitui \texttt{StorageBarrelServer}, \texttt{BarrelReceiverServer} e \texttt{BarrelNode}).
     \item \textbf{Downloaders} (\texttt{DownloaderMain}) -- recolhem páginas em paralelo e enviam-nas aos Barrels por \emph{reliable multicast}.
     \item \textbf{Cliente} (\texttt{GoogolClient}) -- consola interativa ligada exclusivamente à Gateway.
 \end{itemize}
 
 Os parâmetros (fila, cache, paginação) vêm de \texttt{googol.properties} via \texttt{GoogolConfig}, sem recompilação.
 
-\textbf{Organização do código.} Todas as classes estão no pacote por omissão de \texttt{src/}: serviços e servidores (\texttt{GatewayServer}, \texttt{StorageBarrelServer}, \texttt{BarrelReceiverServer}), interfaces remotas (\texttt{GatewayService}, \texttt{BarrelService}, \texttt{UrlQueueService}, \texttt{StatsListener}, \texttt{BarrelReceiver}), lógica de negócio (\texttt{BarrelIndex}, \texttt{Downloader}, \texttt{ReliableMulticast}), classes de arranque (\texttt{BarrelNode}, \texttt{DownloaderMain}, \texttt{GoogolClient}) e objetos serializáveis trocados por RMI (\texttt{PageData}, \texttt{SearchPage}, \texttt{SearchResult}, \texttt{SystemStats}, \texttt{BarrelSnapshot}). Detalhes: Downloaders (cap.~3), replicação (cap.~4), índice (cap.~\ref{cap:barrels}), Gateway (cap.~\ref{cap:gateway}), RMI (cap.~\ref{cap:rmi}).
+\textbf{Organização do código.} Todas as classes estão no pacote por omissão de \texttt{src/}: serviços e servidores (\texttt{GatewayServer}, \texttt{BarrelServer}), interfaces remotas (\texttt{GatewayService}, \texttt{Barrel}, \texttt{UrlQueueService}, \texttt{StatsListener}), lógica de negócio (\texttt{BarrelIndex}, \texttt{Downloader}, \texttt{ReliableMulticast}), classes de arranque (\texttt{DownloaderMain}, \texttt{GoogolClient}) e objetos serializáveis trocados por RMI (\texttt{PageData}, \texttt{SearchPage}, \texttt{SearchResult}, \texttt{SystemStats}, \texttt{BarrelSnapshot}). Detalhes: Downloaders (cap.~3), replicação (cap.~4), índice (cap.~\ref{cap:barrels}), Gateway (cap.~\ref{cap:gateway}), RMI (cap.~\ref{cap:rmi}).

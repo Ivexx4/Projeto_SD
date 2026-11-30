@@ -36,7 +36,7 @@ class RecursiveCrawlTest extends GatewayTestSupport {
 
     private HttpServer http;
     private String baseUrl;
-    private StorageBarrelServer barrel;
+    private BarrelServer barrel;
     private Downloader downloader;
     private Thread downloaderThread;
 
@@ -67,8 +67,6 @@ class RecursiveCrawlTest extends GatewayTestSupport {
         baseUrl = "http://127.0.0.1:" + http.getAddress().getPort();
 
         barrel = startBarrel("1", 0, "irrelevante");
-        BarrelReceiverServer receiver = track(new BarrelReceiverServer(barrel.getIndex()));
-        registry.rebind(BarrelNode.RECEIVER_PREFIX + "1", receiver);
         startGateway();
 
         Set<String> visited = ConcurrentHashMap.newKeySet();
