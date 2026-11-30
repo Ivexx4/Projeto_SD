@@ -35,11 +35,11 @@ renomeado ou um capítulo do relatório desaparecer, a bateria falha.
 
 | ID | Descrição | Estado | Teste |
 |---|---|---|---|
-| TF1 | Informação idêntica em todos os Barrels | `AUTO` | `ReplicationTest#entregaIdenticaATodasAsReplicas` |
+| TF1 | Informação idêntica em todos os Barrels | `AUTO` | `ReplicationTest#entregaIdenticaATodasAsReplicas`, `MulticastParallelTest#replicaLentaNaoAtrasaRapida` |
 | TF2 | Serviço correto com pelo menos um Barrel e a Gateway | `AUTO` | `GatewayLoadBalancingTest#continuaAServirComUmSoBarrel` |
 | TF3 | Barrels recuperam o estado após uma queda | `AUTO` | `BarrelSyncTest#barrelReiniciadoRecuperaEstado` |
 | TF4 | Balanceamento de carga das pesquisas | `AUTO` | `GatewayLoadBalancingTest#roundRobinDistribuiPesquisas` |
-| TF5 | Downloaders executam em paralelo | `AUTO` | `ParallelDownloadersTest#downloadersProcessamEmParaleloSemDuplicar` |
+| TF5 | Downloaders executam em paralelo | `AUTO` | `ParallelDownloadersTest#downloadersProcessamEmParaleloSemDuplicar`, `DownloaderRetryTest#servidorFalhaDuasVezesDepoisSucesso` |
 | TF6 | A Gateway recupera de avarias internas | `AUTO` | `GatewayLoadBalancingTest#gatewayReiniciaEServeNovosPedidos`, `GatewayLoadBalancingTest#listenerInalcancavelNaoAfetaPesquisas` |
 | TF7 | Cada pedido de indexação é respondido por um só Downloader | `AUTO` | `ParallelDownloadersTest#downloadersProcessamEmParaleloSemDuplicar` |
 
@@ -58,7 +58,7 @@ renomeado ou um capítulo do relatório desaparecer, a bateria falha.
 | ID | Descrição | Estado | Notas |
 |---|---|---|---|
 | X1 | Aprendizagem computacional distribuída (5 p.) | `NONE` | Não implementado. |
-| X2 | Índice Bloom ou WordID → DocIDs (5 p.) | `AUTO` | `DownloaderBloomFilterTest#bloomFilterFiltraUrlsVisitados` |
+| X2 | Índice Bloom ou WordID → DocIDs (5 p.) | `NONE` | O índice invertido em memória foi a opção adotada. |
 | X3 | Pesquisas avançadas / ranking (4 p.) | `AUTO` | `AdvancedSearchTest#rankingComBonusNoTitulo`, `AdvancedSearchTest#exclusaoDeTermos` |
 | X4 | Um novo Storage Barrel sincroniza-se (5 p.) | `AUTO` | `BarrelSyncTest#novoBarrelSincronizaIndiceComExistente` |
 | X5 | Outros extras | `NONE` | Sem extras adicionais. |
@@ -94,12 +94,13 @@ renomeado ou um capítulo do relatório desaparecer, a bateria falha.
 | M | 5 | 1 `AUTO`, 1 `SUITE`, 3 `MANUAL` |
 | D | 5 | 1 `AUTO`, 4 `MANUAL` |
 
-A bateria tem **47 testes** (13 classes), todos verdes:
+A bateria tem **65 testes** (17 classes), todos verdes:
 
 ```text
-BarrelSyncTest 6 · ChecklistTraceabilityTest 5 · CleanStateTest 2 ·
-ConfigPropertiesTest 4 · EndToEndIndexingTest 1 · GatewayFailoverTest 2 ·
-GatewayLoadBalancingTest 4 · GatewaySearchTest 6 · GatewayStatsTest 5 ·
-ParallelDownloadersTest 1 · RecursiveCrawlTest 1 · ReplicationTest 3 ·
-UrlQueueTest 7
+AdvancedSearchTest 2 · BarrelPersistenceTest 6 · BarrelRemoteRegistrationTest 3 · 
+BarrelSyncTest 6 · CleanStateTest 2 · ConfigPropertiesTest 4 · 
+DownloaderRetryTest 5 · EndToEndIndexingTest 1 · GatewayFailoverTest 2 · 
+GatewayLoadBalancingTest 4 · GatewaySearchTest 6 · GatewayStatsTest 5 · 
+MulticastParallelTest 3 · ParallelDownloadersTest 1 · RecursiveCrawlTest 1 · 
+ReplicationTest 4 · UrlQueueTest 10
 ```

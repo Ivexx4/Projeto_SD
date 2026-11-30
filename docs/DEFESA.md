@@ -51,37 +51,39 @@ Executar primeiro a compilação da secção 1.
 **Terminal 1 — Gateway e RMI Registry**
 
 ```powershell
-java -cp "target/classes;target/dependency/*" GatewayServer 1099
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.gateway.GatewayServer 1099
 ```
 
 **Terminal 2 — primeiro Storage Barrel**
 
 ```powershell
-java -cp "target/classes;target/dependency/*" BarrelNode 1 1099
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 1 1099
 ```
 
 **Terminal 3 — segundo Storage Barrel**
 
 ```powershell
-java -cp "target/classes;target/dependency/*" BarrelNode 2 1099
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 2 1099
 ```
 
 **Terminal 4 — terceiro Storage Barrel**
 
 ```powershell
-java -cp "target/classes;target/dependency/*" BarrelNode 3 1099
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 3 1099
 ```
 
 **Terminal 5 — Downloaders**
 
 ```powershell
-java -cp "target/classes;target/dependency/*" DownloaderMain localhost 1099 4 1,2,3
+# Uso: DownloaderMain [host] [porto] [nThreads] [idsRéplicas] [idInicial]
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.downloader.DownloaderMain localhost 1099 4 1,2,3 1
 ```
 
 **Terminal 6 — cliente**
 
 ```powershell
-java -cp "target/classes;target/dependency/*" GoogolClient ip-gateway localhost 1099
+# Uso: GoogolClient [host] [porto]
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.client.GoogolClient localhost 1099
 ```
 
 No menu do cliente, demonstrar:
@@ -142,25 +144,27 @@ Abrir terminais separados nesta ordem.
 **Terminal 1 — Gateway**
 
 ```powershell
-java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" GatewayServer 1099
+java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" pt.uc.sd.googol.gateway.GatewayServer 1099
 ```
 
 **Terminal 2 — Barrel 1**
 
 ```powershell
-java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" BarrelNode 1 1099
+# Uso: BarrelServer [id] [porto] [hostRegistry] (hostRegistry omitido = localhost)
+java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 1 1099
 ```
 
 **Terminal 3 — Barrel 3**
 
 ```powershell
-java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" BarrelNode 3 1099
+java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 3 1099
 ```
 
 **Terminal 4 — Downloader 1**
 
 ```powershell
-java -cp "target/classes;target/dependency/*" DownloaderMain 172.20.10.3 1099 1 1,2,3 1
+# Uso: DownloaderMain [host] [porto] [nThreads] [idsRéplicas] [idInicial]
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.downloader.DownloaderMain 172.20.10.3 1099 1 1,2,3 1
 ```
 
 ### Máquina 2 — IP `172.20.10.2`
@@ -170,26 +174,29 @@ Abrir terminais separados.
 **Terminal 1 — Barrel 2, registado na Gateway da Máquina 1**
 
 ```powershell
-java "-Djava.rmi.server.hostname=172.20.10.2" -cp "target/classes;target/dependency/*" BarrelNode 2 1099 172.20.10.3
+# Uso: BarrelServer [id] [porto] [hostRegistry]
+java "-Djava.rmi.server.hostname=172.20.10.2" -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 2 1099 172.20.10.3
 ```
 
 **Terminal 2 — Downloader 2**
 
 ```powershell
-java -cp "target/classes;target/dependency/*" DownloaderMain 172.20.10.3 1099 1 1,2,3 2
+# Uso: DownloaderMain [host] [porto] [nThreads] [idsRéplicas] [idInicial]
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.downloader.DownloaderMain 172.20.10.3 1099 1 1,2,3 2
 ```
 
 **Terminal 3 — cliente**
 
 ```powershell
-java -cp "target/classes;target/dependency/*" GoogolClient 172.20.10.3 1099
+# Uso: GoogolClient [host] [porto]
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.client.GoogolClient 172.20.10.3 1099
 ```
 
 No cliente, usar as opções `1` e `4` para confirmar que a pesquisa funciona e
 que as estatísticas mostram os três Barrels. Os Downloaders aparecem como
 `Downloader 1` e `Downloader 2` nos respetivos terminais; o último argumento
 define o ID inicial de cada processo.
-Os Downloaders descobrem automaticamente novos `BarrelReceiver_*` no Registry;
+Os Downloaders descobrem automaticamente novos `Barrel_*` no Registry;
 não é necessário reiniciá-los quando um Barrel é registado. Páginas antigas são
 recuperadas pelo snapshot inicial do Barrel novo; páginas seguintes são enviadas
 automaticamente pelos Downloaders em execução.
@@ -205,7 +212,7 @@ ativo:
 3. Arrancar o Barrel 2:
 
    ```powershell
-   java -cp "target/classes;target/dependency/*" BarrelNode 2 1099
+   java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 2 1099
    ```
 
 4. Confirmar na consola do Barrel 2 a mensagem de sincronização automática.
@@ -219,7 +226,7 @@ arranque do Barrel 2. Depois de indexar e confirmar uma página através do clie
 executar na Máquina 2:
 
 ```powershell
-java "-Djava.rmi.server.hostname=172.20.10.2" -cp "target/classes;target/dependency/*" BarrelNode 2 1099 172.20.10.3
+java "-Djava.rmi.server.hostname=172.20.10.2" -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 2 1099 172.20.10.3
 ```
 
 
@@ -236,10 +243,21 @@ if (Test-Path -LiteralPath .\urls_queue.dat) {
 ```
 
 Se `googol.properties` definir outro valor em `queue.file`, substituir
-`urls_queue.dat` pelo caminho configurado. Depois, voltar a arrancar a Gateway,
-os Barrels, os Downloaders e o cliente. O índice dos Barrels é mantido em
-memória; reiniciá-los limpa os dados indexados. Confirmar o estado vazio com uma
-pesquisa antes de começar a demonstração.
+`urls_queue.dat` pelo caminho configurado.
+
+**Persistência dos Barrels (novo na Meta 1):**
+Os ficheiros de persistência dos Barrels encontram-se no diretório configurado
+em `barrel.data.dir` (por omissão `data/`). Para começar com estado limpo,
+remover também estes ficheiros:
+
+```powershell
+if (Test-Path -LiteralPath .\data) {
+    Get-ChildItem .\data\barrel_*.dat | Remove-Item -Force
+}
+```
+
+Depois, voltar a arrancar a Gateway, os Barrels, os Downloaders e o cliente.
+Confirmar o estado vazio com uma pesquisa antes de começar a demonstração.
 
 ## 6. Parar os componentes
 

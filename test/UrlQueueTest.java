@@ -107,4 +107,97 @@ class UrlQueueTest extends GatewayTestSupport {
 
         assertEquals(1, gateway.size(), "Só o URL válido deve entrar na fila");
     }
+
+    @Test
+    @DisplayName("Dois Downloaders simulados nunca processam o mesmo URL (deduplicação centralizada)")
+    void doisDownloadersNaoDuplicamUrl() throws Exception {
+        // Simula dois Downloaders obtendo stubs separados da mesma Gateway
+        UrlQueueService d1 = (UrlQueueService) remote.lookup(GatewayServer.GATEWAY_NAME);
+        UrlQueueService d2 = (UrlQueueService) remote.lookup(GatewayServer.GATEWAY_NAME);
+
+        // Downloader 1 descobre links e enfileira
+        d1.enqueueAll(List.of("https://example.com/a", "https://example.com/b", "https://example.com/c"));
+
+        // Downloader 2 descobre os mesmos links (ex: páginas com links partilhados)
+        d2.enqueueAll(List.of("https://example.com/b", "https://example.com/c", "https://example.com/d"));
+
+        // A fila deve conter apenas 4 URLs únicos (a, b, c, d)
+        assertEquals(4, gateway.size(), "A fila deve ter 4 URLs únicos após enqueueAll de ambos");
+
+        // Cada URL deve ser processado exatamente uma vez
+        var processados = new java.util.HashSet<String>();
+        for (int i = 0; i < 4; i++) {
+            String url = d1.take(); // alterna entre d1 e d2 não importa
+            assertFalse(processados.contains(url), "URL " + url + " não deve ser duplicado");
+            processados.add(url);
+            d1.ack(url);
+        }
+        assertEquals(4, processados.size(), "Devem ter sido processados 4 URLs únicos");
+    }
+
+    @Test
+    @DisplayName("Reinício da Gateway preserva o conjunto de URLs visitados")
+    void reinicioPreservaVisitados() throws Exception {
+        String url1 = "https://example.com/page1";
+        String url2 = "https://example.com/page2";
+
+        gateway.indexUrl(url1);
+        gateway.indexUrl(url2);
+
+        // Processa ambos
+        String t1 = gateway.take();
+        String t2 = gateway.take();
+        gateway.ack(t1);
+        gateway.ack(t2);
+
+        assertEquals(0, gateway.size(), "Fila vazia após processar e confirmar");
+
+        // Reinicia a Gateway
+        restartGateway();
+
+        // O conjunto de visitados deve ser preservado: URLs descobertos por Downloaders
+        // (via enqueueAll) devem ser ignorados pois já foram visitados
+        gateway.enqueueAll(List.of(url1, url2));
+        assertEquals(0, gateway.size(), "enqueueAll deve ignorar URLs já visitados após reinício");
+
+        // indexUrl explícito (via cliente) DEVE permitir reindexar URLs visitados
+        // (requisito: pedido explícito do utilizador permite forçar reindexação)
+        assertTrue(gateway.indexUrl(url1), "indexUrl explícito deve re-enfileirar URL visitado");
+        assertEquals(1, gateway.size(), "URL reindexado entra na fila");
+
+        // Processa o URL reindexado
+        String reindexed = gateway.take();
+        assertEquals(url1, reindexed);
+        gateway.ack(reindexed);
+        assertEquals(0, gateway.size(), "Fila vazia após processar reindexação");
+
+        // URLs novos ainda devem funcionar
+        String url3 = "https://example.com/page3";
+        assertTrue(gateway.indexUrl(url3), "URL novo deve ser aceite");
+        assertEquals(1, gateway.size(), "URL novo entra na fila");
+    }
+
+    @Test
+    @DisplayName("indexUrl explícito permite reindexar um URL já visitado")
+    void indexUrlExplicitoPermiteReindex() throws Exception {
+        String url = "https://example.com/page";
+
+        // Indexa e processa uma vez
+        assertTrue(gateway.indexUrl(url));
+        String taken = gateway.take();
+        gateway.ack(taken);
+
+        // Reinicia para simular cenário real
+        restartGateway();
+
+        // indexUrl explícito (via cliente) deve permitir reindexar
+        assertTrue(gateway.indexUrl(url), "indexUrl explícito deve re-enfileirar URL visitado");
+        assertEquals(1, gateway.size(), "URL reindexado entra na fila");
+
+        // Processa novamente
+        String taken2 = gateway.take();
+        assertEquals(url, taken2, "Recebe o mesmo URL");
+        gateway.ack(taken2);
+        assertEquals(0, gateway.size(), "Fila vazia após segundo processamento");
+    }
 }

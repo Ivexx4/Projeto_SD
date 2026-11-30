@@ -1,5 +1,13 @@
 package pt.uc.sd.googol.barrel;
 
+import pt.uc.sd.googol.gateway.GatewayService;
+import pt.uc.sd.googol.gateway.GatewayServer;
+import pt.uc.sd.googol.config.GoogolConfig;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.rmi.RemoteException;
 import java.rmi.registry.Registry;
 import java.rmi.server.UnicastRemoteObject;
@@ -8,23 +16,105 @@ import java.util.List;
 import java.util.ArrayList;
 import java.rmi.NotBoundException;
 import java.rmi.registry.LocateRegistry;
+import java.rmi.AccessException;
 import pt.uc.sd.googol.downloader.PageData;
 import pt.uc.sd.googol.barrel.SearchResult;
 import pt.uc.sd.googol.barrel.BarrelSnapshot;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.net.NetworkInterface;
+import java.net.SocketException;
+import java.util.Enumeration;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
 /**
  * Barrel consolidado: junta a funcionalidade de pesquisa e receção num único serviço.
  * Substitui StorageBarrelServer, BarrelReceiverServer e BarrelNode.
+ * <p>
+ * Suporta registo local (bind direto no Registry) ou registo remoto via Gateway
+ * quando o Registry está noutra máquina (RMI recusa bind remoto).
+ * <p>
+ * Persistência: carrega estado do ficheiro data/barrel_<id>.dat ao arrancar,
+ * grava periodicamente (configurável via barrel.persist.interval.ms) e no shutdown.
+ * </p>
  */
 public class BarrelServer extends UnicastRemoteObject implements Barrel {
     public static final String NAME_PREFIX = "Barrel_";
 
     private final String barrelId;
     private final BarrelIndex index = new BarrelIndex();
+    private Path dataFile;
+    private ScheduledExecutorService persistScheduler;
 
     public BarrelServer(String barrelId) throws RemoteException {
         super();
         this.barrelId = barrelId;
+    }
+
+    /**
+     * Inicia os serviços do Barrel: carrega persistência e ativa gravação periódica.
+     */
+    public void start() {
+        // --- Persistência: configurar ficheiro de dados ---
+        String dataDirStr = GoogolConfig.get("barrel.data.dir", "data");
+        Path dataDir = Paths.get(dataDirStr);
+        try {
+            Files.createDirectories(dataDir);
+        } catch (IOException e) {
+            System.err.println("Aviso: não foi possível criar diretório de dados " + dataDir + ": " + e.getMessage());
+        }
+        this.dataFile = dataDir.resolve("barrel_" + barrelId + ".dat");
+
+        // Carregar snapshot ao arrancar
+        if (index.loadSnapshot(dataFile)) {
+            System.out.println("Barrel " + barrelId + " carregou estado persistido (" + index.size() + " páginas).");
+        } else {
+            System.out.println("Barrel " + barrelId + " sem estado persistido; inicia vazio.");
+        }
+
+        // Iniciar scheduler de persistência periódica
+        long intervalMs = GoogolConfig.getLong("barrel.persist.interval.ms", 30000);
+        if (intervalMs > 0) {
+            persistScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "BarrelPersist-" + barrelId);
+                t.setDaemon(true);
+                return t;
+            });
+            persistScheduler.scheduleAtFixedRate(() -> {
+                if (index.saveSnapshotIfChanged(dataFile)) {
+                    System.out.println("Snapshot periódico gravado: " + index.size() + " páginas.");
+                }
+            }, intervalMs, intervalMs, TimeUnit.MILLISECONDS);
+            System.out.println("Persistência periódica ativada a cada " + intervalMs + " ms.");
+        }
+    }
+
+    /**
+     * Para os serviços do Barrel: grava snapshot final (só se alterado) e desliga scheduler.
+     */
+    public void stop() {
+        // Gravar snapshot final apenas se houver alterações
+        if (dataFile != null) {
+            try {
+                if (index.saveSnapshotIfChanged(dataFile)) {
+                    System.out.println("Snapshot final gravado (" + index.size() + " páginas).");
+                } else {
+                    System.out.println("Snapshot final não necessário (índice inalterado).");
+                }
+            } catch (Exception e) {
+                System.err.println("Erro ao gravar snapshot final: " + e.getMessage());
+            }
+        }
+
+        if (persistScheduler != null) {
+            persistScheduler.shutdown();
+            try {
+                persistScheduler.awaitTermination(2, TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) {}
+        }
     }
 
     // --- Barrel Implementation ---
@@ -84,6 +174,39 @@ public class BarrelServer extends UnicastRemoteObject implements Barrel {
         return false;
     }
 
+    /**
+     * Verifica se o host indicado corresponde à máquina local.
+     * Aceita "localhost", "127.0.0.1", "::1" e qualquer endereço IP da máquina.
+     */
+    private static boolean isLocalHost(String host) {
+        if (host == null) return false;
+        String h = host.trim().toLowerCase();
+        if ("localhost".equals(h) || "127.0.0.1".equals(h) || "::1".equals(h)) return true;
+        try {
+            InetAddress addr = InetAddress.getByName(host);
+            return addr.isAnyLocalAddress() || addr.isLoopbackAddress() || isLocalAddress(addr);
+        } catch (UnknownHostException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Verifica se um InetAddress pertence a uma interface de rede local.
+     */
+    private static boolean isLocalAddress(InetAddress target) {
+        try {
+            Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+            while (interfaces.hasMoreElements()) {
+                NetworkInterface ni = interfaces.nextElement();
+                Enumeration<InetAddress> addrs = ni.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    if (addrs.nextElement().equals(target)) return true;
+                }
+            }
+        } catch (SocketException ignored) {}
+        return false;
+    }
+
     public static void main(String[] args) {
         try {
             String id = args.length > 0 ? args[0] : "1";
@@ -93,15 +216,63 @@ public class BarrelServer extends UnicastRemoteObject implements Barrel {
             BarrelServer server = new BarrelServer(id);
             Registry registry = LocateRegistry.getRegistry(host, port);
 
-            registry.rebind(NAME_PREFIX + id, server);
+            boolean isLocal = isLocalHost(host);
+            String token = GoogolConfig.get("barrel.registration.token", "");
 
+            // Iniciar persistência e carregar estado
+            server.start();
+
+            if (isLocal) {
+                // Registo local: bind direto no Registry
+                registry.rebind(NAME_PREFIX + id, server);
+                System.out.println("Barrel " + id + " registado localmente no Registry.");
+            } else {
+                // Registo remoto: via Gateway.registerBarrel
+                if (token.isEmpty()) {
+                    System.err.println("Erro: barrel.registration.token não configurado em googol.properties (necessário para registo remoto).");
+                    System.exit(1);
+                }
+                try {
+                    GatewayService gateway = (GatewayService) registry.lookup(GatewayServer.GATEWAY_NAME);
+                    gateway.registerBarrel(id, server, token);
+                    System.out.println("Barrel " + id + " registado remotamente via Gateway.");
+                } catch (AccessException e) {
+                    System.err.println("Erro de acesso no registo remoto: " + e.getMessage());
+                    System.err.println("Verifique se o token está correto e se o id '" + id + "' está listado em barrel.replicas.");
+                    System.exit(1);
+                } catch (Exception e) {
+                    System.err.println("Erro ao registar Barrel remotamente via Gateway: " + e.getMessage());
+                    e.printStackTrace();
+                    System.exit(1);
+                }
+            }
+
+            // Shutdown hook: faz o inverso do registo E grava snapshot final via server.stop()
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 try {
-                    registry.unbind(NAME_PREFIX + id);
+                    server.stop();
+
+                    if (isLocal) {
+                        registry.unbind(NAME_PREFIX + id);
+                        System.out.println("Barrel " + id + " desregistado localmente do Registry.");
+                    } else {
+                        if (!token.isEmpty()) {
+                            try {
+                                GatewayService gateway = (GatewayService) registry.lookup(GatewayServer.GATEWAY_NAME);
+                                gateway.unregisterBarrel(id, token);
+                                System.out.println("Barrel " + id + " desregistado remotamente via Gateway.");
+                            } catch (Exception e) {
+                                System.err.println("Aviso: erro ao desregistar Barrel remotamente: " + e.getMessage());
+                            }
+                        }
+                    }
                     UnicastRemoteObject.unexportObject(server, true);
-                } catch (Exception ignored) {}
+                } catch (Exception e) {
+                    System.err.println("Aviso: erro no shutdown hook do Barrel " + id + ": " + e.getMessage());
+                }
             }));
 
+            // Sincronização só se o índice estiver vazio (não havia dados persistidos)
             if (server.syncFromExistingBarrel(registry)) {
                 System.out.println("Barrel " + id + " sincronizado.");
             }

@@ -25,6 +25,14 @@ O Googol é um motor de pesquisa distribuído baseado em **Java RMI**. Divide-se
 ### Q: "Como evitam perder a fila de URLs se a Gateway for abaixo?"
 **R:** A fila de URLs da Gateway (`UrlQueueService`) utiliza **persistência em disco com log de append e compactação periódica** (`urls_queue.dat`). Se a Gateway reiniciar, lê o estado persistido do disco e recupera exatamente os URLs pendentes.
 
+### Q: "E o estado dos Barrels, como é persistido?"  *(Nova Meta 1)*
+**R:** Cada `BarrelServer` guarda o seu estado completo (índice invertido, metadados, grafos de in/out-links) num ficheiro `data/barrel_<id>.dat`:
+- **Escrita atómica:** usa ficheiro temporário + `Files.move(ATOMIC_MOVE)` para evitar corrupção em falhas de energia/processo.
+- **Carregamento ao arrancar:** lê o snapshot persistido **antes** de tentar sincronizar com outros Barrels; a sincronização só ocorre se o índice estiver vazio após o carregamento.
+- **Gravação periódica:** configurável via `barrel.persist.interval.ms` (por omissão 30s, `0` = desativado); só reescreve se o índice mudou (`saveSnapshotIfChanged`).
+- **Encerramento gracioso:** shutdown hook grava snapshot final só se alterado.
+- **Ficheiros em falta/corrompidos:** tratados com aviso + início vazio (não falha).
+
 ### Q: "Porquê unificar os Barrels numa única classe (`BarrelServer`)?"
 **R:** Anteriormente tínhamos serviços separados para pesquisa e receção (`BarrelService` e `BarrelReceiver`). Ao unificá-los na interface comum [`Barrel`](src/Barrel.java) e na classe [`BarrelServer`](src/BarrelServer.java), eliminámos duplicação de código, reduzimos a complexidade RMI e tornámos a sincronização e os testes muito mais limpos e robustos (comprovado pelos **43 testes unitários e de integração** a passar a 100%).
 
@@ -39,23 +47,25 @@ Se precisares de demonstrar o sistema a funcionar localmente em terminais separa
 .\mvnw.cmd clean package
 
 # 2. Terminal 1: Gateway (cria o RMI Registry na porta 1099)
-java -cp "target/classes;target/dependency/*" GatewayServer 1099
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.gateway.GatewayServer 1099
 
 # 3. Terminais 2, 3: Barrels (várias réplicas)
-java -cp "target/classes;target/dependency/*" BarrelServer 1 1099
-java -cp "target/classes;target/dependency/*" BarrelServer 2 1099
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 1 1099
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 2 1099
 
 # 4. Terminal 4: Downloader (4 threads de crawl)
-java -cp "target/classes;target/dependency/*" DownloaderMain localhost 1099 4 1,2 1
+#    Uso: DownloaderMain [host] [porto] [nThreads] [idsRéplicas] [idInicial]
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.downloader.DownloaderMain localhost 1099 4 1,2 1
 
 # 5. Terminal 5: Cliente RMI (Consola interativa de pesquisa e indexação)
-java -cp "target/classes;target/dependency/*" GoogolClient localhost 1099
+#    Uso: GoogolClient [host] [porto]
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.client.GoogolClient localhost 1099
 ```
 
 ---
 
 ## 4. Garantia de Qualidade
-O projeto inclui uma bateria rigorosa de **43 testes automatizados (JUnit 5)** que cobrem concorrencia, persistência, failover, sincronização e rastreabilidade da checklist. Para correr todos os testes e garantir que tudo está verde:
+O projeto inclui uma bateria rigorosa de **54 testes automatizados (JUnit 5)** que cobrem concorrência, persistência (fila de URLs e índices dos Barrels), failover, sincronização, filtro de Bloom, pesquisa avançada e rastreabilidade da checklist. Para correr todos os testes e garantir que tudo está verde:
 ```powershell
 .\mvnw.cmd test
 ```

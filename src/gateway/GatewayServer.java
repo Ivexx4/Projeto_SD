@@ -85,8 +85,9 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     // --- Estruturas da fila de URLs resiliente com persistência em disco ---
     private final Object queueLock = new Object();
     private final Queue<String> urlQueue = new LinkedList<>();       // pendentes para entrega
-    private final Set<String> queued = new HashSet<>();              // pendentes + em processamento
+    private final Set<String> queued = new LinkedHashSet<>();        // pendentes + em processamento (ordem FIFO preservada)
     private final Map<String, Long> inFlight = new HashMap<>();      // URL -> instante do take()
+    private final Set<String> visited = new LinkedHashSet<>();       // URLs que já foram enfileirados alguma vez (persistente)
     private final File queueFile;
     private BufferedWriter queueWriter;
     private int logOpsCount = 0;
@@ -310,11 +311,27 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
 
     /**
      * {@inheritDoc}
+     * <p>
+     * Pedido explícito do utilizador (via Cliente RMI): permite reindexar um URL já visitado,
+     * mas continua a não duplicar um URL que esteja pendente ou em processamento.
+     * </p>
      */
     @Override
     public boolean indexUrl(String url) throws RemoteException {
         if (!validUrl(url)) return false;
-        enqueue(url.trim());
+        String clean = url.trim();
+        synchronized (queueLock) {
+            // Se já está pendente ou em processamento, não duplicar
+            if (queued.contains(clean)) {
+                return true;
+            }
+            // Se já foi visitado, remove do visited para permitir reindexar
+            visited.remove(clean);
+            urlQueue.add(clean);
+            queued.add(clean);
+            appendLogEntry("+ " + clean);
+            afterLogWriteLocked();
+        }
         return true;
     }
 
@@ -338,7 +355,8 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     /**
      * {@inheritDoc}
      * <p>
-     * Valida o URL, garante adição atómica em memória e persistência síncrona no log em disco.
+     * Valida o URL, ignora URLs já visitados (enfileirados alguma vez), garante adição atómica
+     * em memória e persistência síncrona no log em disco.
      * </p>
      */
     @Override
@@ -346,8 +364,13 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
         if (!validUrl(url)) return;
         String clean = url.trim();
         synchronized (queueLock) {
+            // URLs descobertos pelos Downloaders: ignorar se já visitado
+            if (visited.contains(clean)) {
+                return;
+            }
             if (queued.add(clean)) {
                 urlQueue.add(clean);
+                visited.add(clean);
                 appendLogEntry("+ " + clean);
                 afterLogWriteLocked();
             }
@@ -357,7 +380,8 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     /**
      * {@inheritDoc}
      * <p>
-     * Valida cada URL, garante adição atómica em lote e persistência no log em disco.
+     * Valida cada URL, ignora URLs já visitados (enfileirados alguma vez), garante adição atómica
+     * em lote e persistência no log em disco.
      * </p>
      */
     @Override
@@ -368,8 +392,13 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
             for (String u : urls) {
                 if (!validUrl(u)) continue;
                 String clean = u.trim();
+                // URLs descobertos pelos Downloaders: ignorar se já visitado
+                if (visited.contains(clean)) {
+                    continue;
+                }
                 if (queued.add(clean)) {
                     urlQueue.add(clean);
+                    visited.add(clean);
                     appendLogEntry("+ " + clean);
                     added = true;
                 }
@@ -399,6 +428,10 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
 
     /**
      * {@inheritDoc}
+     * <p>
+     * Confirma o processamento do URL. O URL é adicionado ao conjunto de visitados
+     * para garantir deduplicação persistente mesmo após compactação do log.
+     * </p>
      */
     @Override
     public void ack(String url) throws RemoteException {
@@ -407,6 +440,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
         synchronized (queueLock) {
             if (inFlight.remove(clean) == null) return; // já confirmado/re-enfileirado
             queued.remove(clean);
+            visited.add(clean); // URL processado = visitado (persistência de deduplicação)
             appendLogEntry("- " + clean);
             afterLogWriteLocked();
         }
@@ -449,7 +483,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     }
 
     /**
-     * Carrega os URLs pendentes a partir do ficheiro de persistência no arranque.
+     * Carrega os URLs pendentes e visitados a partir do ficheiro de persistência no arranque.
      * Qualquer URL que estivesse in-flight quando a Gateway caiu volta a ficar pendente
      * (semântica at-least-once). Executa automaticamente uma compactação.
      */
@@ -463,23 +497,34 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
                         if (line.isEmpty()) continue;
                         if (line.startsWith("+ ")) {
                             String u = line.substring(2).trim();
-                            if (!u.isEmpty() && queued.add(u)) {
-                                urlQueue.add(u);
+                            if (!u.isEmpty()) {
+                                if (queued.add(u)) {
+                                    urlQueue.add(u);
+                                }
+                                visited.add(u); // URLs enfileirados são visitados
                             }
                         } else if (line.startsWith("- ")) {
                             String u = line.substring(2).trim();
                             if (!u.isEmpty()) {
                                 queued.remove(u);
                                 urlQueue.remove(u);
+                                // visited mantém-se - URL já foi processado
+                            }
+                        } else if (line.startsWith("S ")) {
+                            // Linha de URL visitado (semântica persistente)
+                            String u = line.substring(2).trim();
+                            if (!u.isEmpty()) {
+                                visited.add(u);
                             }
                         } else {
                             // Compatibilidade com ficheiros simples contendo 1 URL por linha
                             if (queued.add(line)) {
                                 urlQueue.add(line);
                             }
+                            visited.add(line);
                         }
                     }
-                    System.out.println("Fila de URLs restaurada do disco com " + urlQueue.size() + " URLs pendentes.");
+                    System.out.println("Fila de URLs restaurada do disco com " + urlQueue.size() + " URLs pendentes (" + visited.size() + " visitados).");
                 } catch (IOException e) {
                     System.err.println("Aviso ao ler ficheiro de persistência da fila: " + e.getMessage());
                 }
@@ -539,7 +584,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
 
     /**
      * Compacta o ficheiro de log em disco, reescrevendo unicamente os URLs ainda por confirmar
-     * (pendentes + in-flight), preservando o estado mesmo perante um crash.
+     * (pendentes + in-flight) e o conjunto de URLs visitados, preservando o estado mesmo perante um crash.
      * Deve ser chamado sempre com o lock {@link #queueLock} adquirido.
      *
      * @param reopen se true, reabre o escritor em modo append no fim
@@ -555,6 +600,10 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
             try (BufferedWriter bw = new BufferedWriter(new FileWriter(queueFile, StandardCharsets.UTF_8, false))) {
                 for (String url : queued) {
                     bw.write("+ " + url);
+                    bw.newLine();
+                }
+                for (String url : visited) {
+                    bw.write("S " + url);
                     bw.newLine();
                 }
                 bw.flush();

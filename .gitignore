@@ -43,3 +43,8 @@ report/*.lot
 report/*.out
 report/*.synctex.gz
 report/*.toc
+
+# Data and Persistence
+data/
+urls_queue.dat
+*.dat

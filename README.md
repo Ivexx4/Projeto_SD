@@ -23,7 +23,14 @@ O **Googol** é um motor de pesquisa totalmente distribuído, tolerante a faltas
    - Rastejadores concorrentes (*multi-threaded*) baseados em **jsoup** para extração de conteúdo e descoberta recursiva de hiperligações.
    - Utilizam um **Filtro de Bloom (Extra 2)** altamente eficiente para evitar visitas redundantes a URLs já processados.
 
-4. **Cliente RMI** (`pt.uc.sd.googol.client`):
+4. **Storage Barrels – Persistência (Obrigatório M1)**:
+   - Os Barrels guardam o seu estado (índice invertido, metadados, grafos de ligações) num ficheiro `data/barrel_<id>.dat` ao arrancar, periodicamente e no encerramento.
+   - A escrita é atómica (ficheiro temporário + `rename` atómico) para evitar corrupção em falhas de energia/processo.
+   - Ao arrancar, o Barrel carrega o snapshot persistido **antes** de tentar sincronizar com outros Barrels; a sincronização só ocorre se o índice estiver vazio após o carregamento.
+   - Ficheiros em falta ou corrompidos são tratados graciosamente (aviso + início vazio).
+   - Configuração via `googol.properties`: `barrel.data.dir` (diretório) e `barrel.persist.interval.ms` (intervalo, 0 = desativado).
+
+5. **Cliente RMI** (`pt.uc.sd.googol.client`):
    - Interface de consola interativa para pesquisas paginadas (10 em 10), indexação de novos URLs, consulta de ligações e visualização de estatísticas do sistema.
 
 A documentação detalhada da arquitetura e especificações encontra-se em `report/main.tex` (compilado em `main.pdf`).
@@ -90,6 +97,82 @@ java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.client.GoogolClien
 
 ---
 
+## 5. Execução em Duas Máquinas (Registo Remoto de Barrels)
+
+O `BarrelServer` agora suporta registo remoto via Gateway quando o RMI Registry está numa máquina diferente. Isto permite executar Barrels em máquinas separadas da Gateway.
+
+### Configuração prévia (`googol.properties`)
+
+Certifique-se de que o ficheiro `googol.properties` contém o token de registo e as réplicas autorizadas:
+
+```properties
+barrel.registration.token=123
+barrel.replicas=1,2,3
+```
+
+> **Importante**: O mesmo ficheiro `googol.properties` deve estar presente nas máquinas da Gateway e dos Barrels (ou o token deve ser passado via propriedade de sistema `-Dgoogol.config=/caminho/googol.properties`).
+
+### Máquina 1: Gateway + RMI Registry
+
+```powershell
+# Windows
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.gateway.GatewayServer 1099
+
+# Linux/macOS
+java -cp "target/classes:target/dependency/*" pt.uc.sd.googol.gateway.GatewayServer 1099
+```
+
+### Máquina 2 (ou mais): Storage Barrels
+
+**Windows:**
+```powershell
+java -Djava.rmi.server.hostname=<IP_DESTA_MAQUINA> ^
+     -cp "target/classes;target/dependency/*" ^
+     pt.uc.sd.googol.barrel.BarrelServer 3 1099 <IP_DA_GATEWAY>
+```
+
+**Linux/macOS:**
+```bash
+java -Djava.rmi.server.hostname=<IP_DESTA_MAQUINA> \
+     -cp "target/classes:target/dependency/*" \
+     pt.uc.sd.googol.barrel.BarrelServer 3 1099 <IP_DA_GATEWAY>
+```
+
+Onde:
+- `<IP_DESTA_MAQUINA>` — Endereço IP da máquina onde o Barrel está a correr (ex: `192.168.1.50`). **Obrigatório** para que o callback RMI do Barrel funcione corretamente quando contactado pela Gateway.
+- `<IP_DA_GATEWAY>` — Endereço IP da máquina onde a Gateway (e o Registry) está a correr (ex: `192.168.1.10`).
+- `3` — ID do Barrel (deve constar em `barrel.replicas` no `googol.properties`).
+- `1099` — Porto do RMI Registry na máquina da Gateway.
+
+### Exemplo Concreto
+
+**Máquina Gateway (IP: 192.168.1.10):**
+```powershell
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.gateway.GatewayServer 1099
+```
+
+**Máquina Barrel 3 (IP: 192.168.1.50):**
+```powershell
+java -Djava.rmi.server.hostname=192.168.1.50 ^
+     -cp "target/classes;target/dependency/*" ^
+     pt.uc.sd.googol.barrel.BarrelServer 3 1099 192.168.1.10
+```
+
+### Como funciona
+
+1. O `BarrelServer` detecta automaticamente se o host do Registry é local (`localhost`, `127.0.0.1`, `::1` ou IPs da máquina) ou remoto.
+2. Se **local**: faz `registry.rebind()` direto (comportamento original).
+3. Se **remoto**: invoca `Gateway.registerBarrel(id, barrelStub, token)` — a Gateway valida o token, verifica se o ID está em `barrel.replicas`, e faz o `bind` no Registry local dela.
+4. No encerramento (Ctrl+C), o shutdown hook invoca o inverso: `registry.unbind()` local ou `Gateway.unregisterBarrel(id, token)` remoto.
+
+### Requisitos de Rede
+
+- A máquina do Barrel deve conseguir contactar o porto 1099 da máquina da Gateway.
+- A máquina da Gateway deve conseguir contactar o porto RMI do Barrel (definido por `-Djava.rmi.server.hostname` e porta efémera do `UnicastRemoteObject`).
+- Firewalls devem permitir tráfego bidirecional nas portas RMI.
+
+---
+
 ## 5. Configuração (`googol.properties`)
 
 O comportamento do sistema é totalmente configurável através de `googol.properties` na raiz do projeto, sem necessidade de recompilação (**ponto obrigatório M3**):
@@ -106,6 +189,8 @@ O comportamento do sistema é totalmente configurável através de `googol.prope
 | `barrel.registration.token` | vazio | Token de segurança para registo remoto de Barrels |
 | `barrel.replicas` | `1,2` | IDs das réplicas ativas esperadas |
 | `downloader.threads` | `4` | Número de threads do downloader por omissão |
+| `barrel.data.dir` | `data` | Diretório onde guardar os ficheiros de persistência dos Barrels |
+| `barrel.persist.interval.ms` | `30000` | Intervalo de gravação periódica do índice (ms, 0 = desativado) |
 
 ---
 

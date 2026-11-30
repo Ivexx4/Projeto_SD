@@ -6,11 +6,11 @@ RF4	Requisitos Funcionais	Ordenar resultados por número de in-links	AUTO	Gatewa
 RF5	Requisitos Funcionais	Listar páginas com ligações para uma página	AUTO	GatewaySearchTest#consultaDeInLinks	Consulta direta do grafo de entrada.
 RF6	Requisitos Funcionais	Estatísticas em tempo real (top pesquisas, Barrels, tempos)	AUTO	GatewayStatsTest#pesquisaNotificaAlteracao	Callbacks e estado atualizado sem reiniciar.
 RF7	Requisitos Funcionais	Apresentar resultados 10 em 10	AUTO	GatewaySearchTest#primeiraPagina;GatewaySearchTest#paginasSeguintes	Paginação configurável em search.page.size.
-TF1	Tolerância a Falhas	Informação idêntica em todos os Barrels	AUTO	ReplicationTest#entregaIdenticaATodasAsReplicas	Também validado ponta a ponta em EndToEndIndexingTest.
+TF1	Tolerância a Falhas	Informação idêntica em todos os Barrels	AUTO	ReplicationTest#entregaIdenticaATodasAsReplicas;MulticastParallelTest#replicaLentaNaoAtrasaRapida	Entrega paralela e retransmissão garantem consistência.
 TF2	Tolerância a Falhas	Serviço correto com pelo menos um Barrel e a Gateway	AUTO	GatewayLoadBalancingTest#continuaAServirComUmSoBarrel	Um único Barrel ativo continua a servir.
 TF3	Tolerância a Falhas	Barrels recuperam o estado após uma queda	AUTO	BarrelSyncTest#barrelReiniciadoRecuperaEstado	Snapshot RMI a partir da réplica sobrevivente.
 TF4	Tolerância a Falhas	Balanceamento de carga das pesquisas pelos Barrels	AUTO	GatewayLoadBalancingTest#roundRobinDistribuiPesquisas	Round-robin observável por contadores.
-TF5	Tolerância a Falhas	Downloaders executam em paralelo	AUTO	ParallelDownloadersTest#downloadersProcessamEmParaleloSemDuplicar	Barreira HTTP prova concorrência real.
+TF5	Tolerância a Falhas	Downloaders executam em paralelo	AUTO	ParallelDownloadersTest#downloadersProcessamEmParaleloSemDuplicar;DownloaderRetryTest#servidorFalhaDuasVezesDepoisSucesso	Inclui robustez com retries e backoff exponencial.
 TF6	Tolerância a Falhas	A Gateway recupera de avarias internas	AUTO	GatewayLoadBalancingTest#gatewayReiniciaEServeNovosPedidos;GatewayLoadBalancingTest#listenerInalcancavelNaoAfetaPesquisas	Reinício e callback inalcançável não derrubam o serviço.
 TF7	Tolerância a Falhas	Cada pedido de indexação é respondido por um só Downloader	AUTO	ParallelDownloadersTest#downloadersProcessamEmParaleloSemDuplicar	Cada URL descarregado e entregue exatamente uma vez.
 R1	Relatório	Tabela de testes com descrição e resultado pass/fail	DOC	report/tables/testes.tex	Tabela atualizada com os testes automatizados.

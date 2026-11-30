@@ -1,4 +1,3 @@
-
 Este guia explica, passo a passo, como correr a bateria automatizada, como
 interpretar os resultados, como acrescentar novos testes e como executar os
 procedimentos manuais da checklist (incluindo a defesa em duas máquinas).
@@ -35,10 +34,10 @@ Linux/macOS:
 ./mvnw test
 ```
 
-A bateria tem **43 testes** em 12 classes. No fim deve aparecer algo como:
+A bateria tem **65 testes** em 17 classes. No fim deve aparecer algo como:
 
 ```text
-[INFO] Tests run: 43, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 65, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
 ```
 
@@ -88,11 +87,11 @@ Linux/macOS: trocar `.\mvnw.cmd` por `./mvnw`.
 
 Depois de cada execução:
 
-| Caminho | Conteúdo |
-|---|---|
-| `target/surefire-reports/<Classe>.txt` | Resumo e stack trace de cada classe |
-| `target/surefire-reports/TEST-<Classe>.xml` | Resultado detalhado por teste |
-| `target/test-output.log` | Saída completa, se usar o comando com `Tee-Object` |
+| Caminho                                     | Conteúdo                                           |
+| ------------------------------------------- | -------------------------------------------------- |
+| `target/surefire-reports/<Classe>.txt`      | Resumo e stack trace de cada classe                |
+| `target/surefire-reports/TEST-<Classe>.xml` | Resultado detalhado por teste                      |
+| `target/test-output.log`                    | Saída completa, se usar o comando com `Tee-Object` |
 
 Para listar apenas falhas no PowerShell:
 
@@ -104,20 +103,26 @@ Select-String -Path target\surefire-reports\*.txt -Pattern 'FAILURE|ERROR'
 
 ## 5. Como os testes estão organizados
 
-| Classe | Testes | O que valida |
-|---|---:|---|
-| `BarrelSyncTest` | 6 | Novo Barrel sincroniza; Barrel reiniciado recupera estado |
-| `CleanStateTest` | 2 | Limpeza do índice e da fila antes da defesa |
-| `ConfigPropertiesTest` | 4 | Chaves, valores e leitura de `../googol.properties` |
-| `EndToEndIndexingTest` | 1 | Cliente → Gateway → Downloader → 2 Barrels → pesquisa |
-| `GatewayFailoverTest` | 2 | Failover com um Barrel caído; erro sem Barrels |
-| `GatewayLoadBalancingTest` | 4 | Round-robin, um só Barrel, reinício, callback inalcançável |
-| `GatewaySearchTest` | 6 | Paginação, in-links, conjunção, normalização |
-| `GatewayStatsTest` | 5 | Estatísticas e callbacks |
-| `ParallelDownloadersTest` | 1 | Downloaders em paralelo e entrega exatamente uma vez |
-| `RecursiveCrawlTest` | 1 | Indexação iterativa/recursiva |
-| `ReplicationTest` | 4 | Reliable multicast: identidade, retransmissão, descoberta dinâmica, idempotência |
-| `UrlQueueTest` | 7 | Validação, persistência e semântica at-least-once |
+| Classe                          | Testes | O que valida                                                                     |
+| ------------------------------- | -----: | -------------------------------------------------------------------------------- |
+| `AdvancedSearchTest`            |      2 | Ranking por título e exclusão de termos (`-termo`)                               |
+| `BarrelPersistenceTest`         |      6 | Persistência do índice em disco, recuperação e gravação periódica               |
+| `BarrelRemoteRegistrationTest`  |      3 | Registo remoto de Barrels via Gateway (token, ID autorizado, falhas)             |
+| `BarrelSyncTest`                |      6 | Novo Barrel sincroniza; Barrel reiniciado recupera estado                        |
+| `CleanStateTest`                |      2 | Limpeza do índice e da fila antes da defesa                                      |
+| `ConfigPropertiesTest`          |      4 | Chaves, valores e leitura de `../googol.properties`                              |
+| `DownloaderRetryTest`           |      5 | Retries em falhas transitórias (5xx, 429, timeout); falha em 4xx                  |
+| `DownloaderRetryTest`           |      5 | Retries em falhas transitórias (5xx, 429, timeout); falha em 4xx                  |
+| `EndToEndIndexingTest`          |      1 | Cliente → Gateway → Downloader → 2 Barrels → pesquisa                            |
+| `GatewayFailoverTest`           |      2 | Failover com um Barrel caído; erro sem Barrels                                   |
+| `GatewayLoadBalancingTest`      |      4 | Round-robin, um só Barrel, reinício, callback inalcançável                       |
+| `GatewaySearchTest`             |      6 | Paginação, in-links, conjunção, normalização                                     |
+| `GatewayStatsTest`              |      5 | Estatísticas e callbacks                                                         |
+| `MulticastParallelTest`         |      3 | Paralelismo e timeouts na entrega a Barrels (réplicas lentas/falhadas)           |
+| `ParallelDownloadersTest`       |      1 | Downloaders em paralelo e entrega exatamente uma vez                             |
+| `RecursiveCrawlTest`            |      1 | Indexação iterativa/recursiva                                                    |
+| `ReplicationTest`               |      4 | Reliable multicast: identidade, retransmissão, descoberta dinâmica, idempotência |
+| `UrlQueueTest`                  |     10 | Validação, persistência e semântica at-least-once                                |
 
 Quase todas as classes estendem `GatewayTestSupport`, que oferece:
 
@@ -143,7 +148,7 @@ um teste, acrescente uma asserção a esse teste. Se não tiver, crie uma classe
 
 ### Passo 2 — Criar o ficheiro em ``
 
-Os testes ficam em `` (não em `src/test/java`). O pacote é o default, tal
+Os testes ficam em ``(não em`src/test/java`). O pacote é o default, tal
 como o código de produção.
 
 Exemplo completo — `test/ExemploTest.java`:
@@ -232,7 +237,7 @@ Se a checklist oficial tiver um ponto que ainda não está no manifesto:
 
 ### Teste automatizado
 
-`BarrelSyncTest` cobre o ponto X4 e o TF3:
+`BarrelSyncTest` e `BarrelRemoteRegistrationTest` cobrem o ponto X4, TF3 e o registo remoto:
 
 - `novoBarrelSincronizaIndiceComExistente` — um Barrel vazio copia o snapshot de
   `BarrelService_1` (25 páginas, índice invertido e in-links);
@@ -256,17 +261,17 @@ aberto e avance para o terminal seguinte.
 
 1. Arrancar a Gateway:
    ```powershell
-   java -cp "target/classes;target/dependency/*" GatewayServer 1099
+   java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.gateway.GatewayServer 1099
    ```
 2. Arrancar o primeiro Barrel:
    ```powershell
-   java -cp "target/classes;target/dependency/*" BarrelServer 1 1099
+   java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 1 1099
    ```
 3. Arrancar um Downloader e indexar alguns URLs pelo cliente. Confirme com uma
    pesquisa que existem resultados.
 4. Arrancar o segundo Barrel:
    ```powershell
-   java -cp "target/classes;target/dependency/*" BarrelServer 2 1099
+   java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 2 1099
    ```
 5. Na consola do Barrel 2 deve aparecer:
    ```text
@@ -302,29 +307,33 @@ pede à Gateway que o registe no Registry local; o Registry RMI padrão não ace
 
 ```powershell
 # 1. Gateway (cria o RMI Registry e fica à escuta em 1099)
-java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" GatewayServer 1099
+java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" pt.uc.sd.googol.gateway.GatewayServer 1099
 
 # 2. Barrel 1 (regista-se no Registry local da máquina 1)
-java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" BarrelServer 1 1099
+java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 1 1099
 
 # 3. Barrel 3 (também fica no Registry local)
-java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" BarrelServer 3 1099
+java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 3 1099
 
 # 4. Downloader 1 (liga-se à Gateway da máquina 1)
-java -cp "target/classes;target/dependency/*" DownloaderMain 172.20.10.3 1099 1 1,2,3 1
+#    Uso: DownloaderMain [host] [porto] [nThreads] [idsRéplicas] [idInicial]
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.downloader.DownloaderMain 172.20.10.3 1099 1 1,2,3 1
 ```
 
 ### Máquina 2 — Barrel 2 + Downloader 2 + Cliente (`172.20.10.2`)
 
 ```powershell
 # 1. Barrel 2: anuncia o IP desta máquina e regista-se na Gateway da máquina 1
-java "-Djava.rmi.server.hostname=172.20.10.2" -cp "target/classes;target/dependency/*" BarrelServer 2 1099 172.20.10.3
+#    Uso: BarrelServer [id] [porto] [hostRegistry]
+java "-Djava.rmi.server.hostname=172.20.10.2" -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 2 1099 172.20.10.3
 
 # 2. Downloader 2 (ID diferente do Downloader 1)
-java -cp "target/classes;target/dependency/*" DownloaderMain 172.20.10.3 1099 1 1,2,3 2
+#    Uso: DownloaderMain [host] [porto] [nThreads] [idsRéplicas] [idInicial]
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.downloader.DownloaderMain 172.20.10.3 1099 1 1,2,3 2
 
 # 3. Cliente
-java -cp "target/classes;target/dependency/*" GoogolClient 172.20.10.3 1099
+#    Uso: GoogolClient [host] [porto]
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.client.GoogolClient 172.20.10.3 1099
 ```
 
 Os IDs dos Barrels têm de constar em `barrel.replicas=1,2,3` nos dois
@@ -353,7 +362,7 @@ ping 172.20.10.3
 ```
 
 No cliente, pesquise um termo e consulte as estatísticas (opção `4`): devem
-aparecer `BarrelService_1`, `BarrelService_2` e `BarrelService_3`.
+aparecer `Barrel_1`, `Barrel_2` e `Barrel_3`.
 
 ---
 
@@ -367,10 +376,10 @@ Checklist dos pontos manuais (M1, M2, M5, D1–D5):
 - [ ] **D3** — Máquina 1 com Gateway, Barrel 1 e Downloader 1 (secção 8).
 - [ ] **D4** — Máquina 2 com Barrel 2, Downloader 2 e Cliente (secção 8).
 - [ ] **D5** — Apagar os dados de teste antes da demonstração:
-      1. parar Gateway, Barrels, Downloaders e clientes;
-      2. apagar `urls_queue.dat` (ou o `queue.file` configurado);
-      3. reiniciar a Gateway e os Barrels;
-      4. confirmar no cliente que uma pesquisa devolve zero resultados.
+  1. parar Gateway, Barrels, Downloaders e clientes;
+  2. apagar `urls_queue.dat` (ou o `queue.file` configurado);
+  3. reiniciar a Gateway e os Barrels;
+  4. confirmar no cliente que uma pesquisa devolve zero resultados.
 - [ ] **M1** — Pontualidade.
 - [ ] **M2** — Mostrar as duas máquinas a correr e as estatísticas com três Barrels.
 - [ ] **M5** — Código legível e documentado: abrir o Javadoc de uma classe e
@@ -386,15 +395,15 @@ O `CleanStateTest` automatiza a verificação do D5:
 
 ## 10. Resolução de problemas
 
-| Sintoma | Causa provável | Solução |
-|---|---|---|
-| `Address already in use` / `ExportException` | Já existe um Registry em 1099 | Parar a instância antiga ou usar outro porto |
-| Maven aparece como erro no PowerShell | O processo Maven terminou com erro ou escreveu em `stderr` | Usar o diagnóstico da secção 2 e confirmar `../target/surefire-reports` |
-| `ClassNotFoundException` ao correr um `main` | Classpath sem `../target/classes` | Usar `-cp "target/classes;target/dependency/*"` |
-| `Connection refused` na máquina 2 | Registry/firewall | Confirmar `GatewayServer 1099` na máquina 1 e abrir o porto |
-| Barrel 2 não sincroniza | Barrel 1 ainda vazio ou Barrel 2 já tem dados | Indexar primeiro e arrancar o Barrel 2 vazio |
-| `mvnw` não encontrado | Falta `.\` no PowerShell | Usar `.\mvnw.cmd` |
-| Teste de multicast intermitente | Retransmissão de 2 s em produção | Os testes usam períodos curtos; não alterar o valor de produção |
+| Sintoma                                      | Causa provável                                             | Solução                                                                 |
+| -------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `Address already in use` / `ExportException` | Já existe um Registry em 1099                              | Parar a instância antiga ou usar outro porto                            |
+| Maven aparece como erro no PowerShell        | O processo Maven terminou com erro ou escreveu em `stderr` | Usar o diagnóstico da secção 2 e confirmar `../target/surefire-reports` |
+| `ClassNotFoundException` ao correr um `main` | Classpath sem `../target/classes`                          | Usar `-cp "target/classes;target/dependency/*"`                         |
+| `Connection refused` na máquina 2            | Registry/firewall                                          | Confirmar `GatewayServer 1099` na máquina 1 e abrir o porto             |
+| Barrel 2 não sincroniza                      | Barrel 1 ainda vazio ou Barrel 2 já tem dados              | Indexar primeiro e arrancar o Barrel 2 vazio                            |
+| `mvnw` não encontrado                        | Falta `.\` no PowerShell                                   | Usar `.\mvnw.cmd`                                                       |
+| Teste de multicast intermitente              | Retransmissão de 2 s em produção                           | Os testes usam períodos curtos; não alterar o valor de produção         |
 
 ---
 

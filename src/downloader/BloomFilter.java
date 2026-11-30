@@ -36,9 +36,9 @@ public class BloomFilter implements Serializable {
      * @param element elemento a adicionar
      */
     public synchronized void add(String element) {
-        for (int i = 0; i < numHashFunctions; i++) {
-            int hash = getHash(element, i);
-            bitSet.set(Math.abs(hash % size));
+        int[] hashes = computeHashes(element);
+        for (int h : hashes) {
+            bitSet.set(Math.abs(h % size));
         }
     }
 
@@ -49,13 +49,23 @@ public class BloomFilter implements Serializable {
      * @return true se provavelmente estiver presente; false se tiver a certeza absoluta de ausência
      */
     public synchronized boolean contains(String element) {
-        for (int i = 0; i < numHashFunctions; i++) {
-            int hash = getHash(element, i);
-            if (!bitSet.get(Math.abs(hash % size))) {
+        int[] hashes = computeHashes(element);
+        for (int h : hashes) {
+            if (!bitSet.get(Math.abs(h % size))) {
                 return false;
             }
         }
         return true;
+    }
+
+    /**
+     * Alias para contains() — mais expressivo para uso como otimização.
+     *
+     * @param element elemento a verificar
+     * @return true se provavelmente estiver presente
+     */
+    public synchronized boolean mightContain(String element) {
+        return contains(element);
     }
 
     /**
@@ -65,10 +75,42 @@ public class BloomFilter implements Serializable {
         bitSet.clear();
     }
 
-    private int getHash(String element, int seed) {
-        int hash = seed;
-        for (int i = 0; i < element.length(); i++) {
-            hash = 31 * hash + element.charAt(i);
+    /**
+     * Calcula k hashes independentes usando double hashing (hash1 + i * hash2).
+     * Fornece funções de hash estatisticamente independentes a partir de duas
+     * funções base (FNV-1a e DJB2), evitando correlação entre hashes.
+     */
+    private int[] computeHashes(String element) {
+        int[] hashes = new int[numHashFunctions];
+        int hash1 = fnv1aHash(element);
+        int hash2 = djb2Hash(element);
+        // Garantir que hash2 não é zero para evitar colisão total
+        if (hash2 == 0) hash2 = 1;
+        for (int i = 0; i < numHashFunctions; i++) {
+            hashes[i] = hash1 + i * hash2;
+        }
+        return hashes;
+    }
+
+    /**
+     * FNV-1a hash (32-bit).
+     */
+    private static int fnv1aHash(String s) {
+        int hash = 0x811c9dc5; // FNV offset basis
+        for (int i = 0; i < s.length(); i++) {
+            hash ^= s.charAt(i);
+            hash *= 0x01000193; // FNV prime
+        }
+        return hash;
+    }
+
+    /**
+     * DJB2 hash (32-bit).
+     */
+    private static int djb2Hash(String s) {
+        int hash = 5381;
+        for (int i = 0; i < s.length(); i++) {
+            hash = ((hash << 5) + hash) + s.charAt(i); // hash * 33 + c
         }
         return hash;
     }

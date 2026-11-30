@@ -2,6 +2,7 @@ package pt.uc.sd.googol.downloader;
 
 import pt.uc.sd.googol.barrel.Barrel;
 import pt.uc.sd.googol.barrel.BarrelServer;
+import pt.uc.sd.googol.config.GoogolConfig;
 
 import java.rmi.NotBoundException;
 import java.rmi.RemoteException;
@@ -11,7 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -43,9 +46,11 @@ import java.util.concurrent.TimeUnit;
 public class ReliableMulticast implements AutoCloseable {
     /** Período por omissão entre tentativas de retransmissão (ms). */
     private static final long RETRY_PERIOD_MS = 2000;
+    private static final long DEFAULT_DELIVER_TIMEOUT_MS = 3000;
 
     private final String host;
     private final int port;
+    private final long deliverTimeoutMs;
     private final Set<String> replicaIds = ConcurrentHashMap.newKeySet();
     private final Map<String, Barrel> stubs = new ConcurrentHashMap<>();
     private final Map<String, Map<String, PageData>> pending = new ConcurrentHashMap<>(); // réplica -> URL -> página
@@ -54,6 +59,23 @@ public class ReliableMulticast implements AutoCloseable {
         t.setDaemon(true);
         return t;
     });
+
+    private static final ExecutorService parallelDeliverer = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "multicast-deliver");
+        t.setDaemon(true);
+        return t;
+    });
+
+    static {
+        // Define timeouts RMI globais para evitar bloqueios infinitos em sockets.
+        // Podem ser sobrepostos por propriedades de sistema no arranque.
+        if (System.getProperty("sun.rmi.transport.tcp.connectTimeout") == null) {
+            System.setProperty("sun.rmi.transport.tcp.connectTimeout", GoogolConfig.get("sun.rmi.transport.tcp.connectTimeout", "3000"));
+        }
+        if (System.getProperty("sun.rmi.transport.tcp.readTimeout") == null) {
+            System.setProperty("sun.rmi.transport.tcp.readTimeout", GoogolConfig.get("sun.rmi.transport.tcp.readTimeout", "10000"));
+        }
+    }
 
     /**
      * Cria o emissor e arranca a thread de retransmissão com o período por omissão (2 s).
@@ -84,6 +106,7 @@ public class ReliableMulticast implements AutoCloseable {
     public ReliableMulticast(String host, int port, List<String> replicaIds, long retryPeriodMs) {
         this.host = host;
         this.port = port;
+        this.deliverTimeoutMs = GoogolConfig.getLong("multicast.deliver.timeout.ms", DEFAULT_DELIVER_TIMEOUT_MS);
         this.replicaIds.addAll(replicaIds);
         for (String id : replicaIds) pending.put(id, new ConcurrentHashMap<>());
         long period = Math.max(1, retryPeriodMs);
@@ -100,19 +123,44 @@ public class ReliableMulticast implements AutoCloseable {
     }
 
     /**
-     * Envia uma página a todas as réplicas. Não bloqueia à espera de réplicas em baixo:
-     * as que falharem ficam com a página pendente e são retentadas em segundo plano.
+     * Envia uma página a todas as réplicas em paralelo. Não bloqueia o Downloader
+     * além do timeout configurado mesmo que as réplicas estejam lentas ou em baixo.
+     * As que falharem ficam com a página pendente e são retentadas em segundo plano.
      *
      * @param page página a difundir
      */
     public void send(PageData page) {
         refreshReplicas();
-        for (String id : new ArrayList<>(replicaIds)) {
-            if (tryDeliver(id, page)) {
-                pending.get(id).remove(page.url()); // já entregue: descarta versão antiga pendente
-            } else {
-                pending.get(id).put(page.url(), page);
-                System.err.println("[multicast] Barrel " + id + " indisponível; pendente: " + page.url());
+        List<String> currentIds = new ArrayList<>(replicaIds);
+        if (currentIds.isEmpty()) return;
+
+        List<CompletableFuture<String>> futures = new ArrayList<>();
+        for (String id : currentIds) {
+            futures.add(CompletableFuture.supplyAsync(() -> {
+                if (tryDeliver(id, page)) {
+                    pending.get(id).remove(page.url());
+                    return null; // sucesso
+                } else {
+                    pending.get(id).put(page.url(), page);
+                    System.err.println("[multicast] Barrel " + id + " indisponível; pendente: " + page.url());
+                    return id;
+                }
+            }, parallelDeliverer));
+        }
+
+        try {
+            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
+                    .get(deliverTimeoutMs, TimeUnit.MILLISECONDS);
+        } catch (Exception e) {
+            // Timeout ou interrupção: para as que ainda não terminaram, marcamos
+            // preventivamente como pendentes (a tarefa em background poderá
+            // depois remover se acabar por ter sucesso).
+            for (int i = 0; i < currentIds.size(); i++) {
+                if (!futures.get(i).isDone()) {
+                    String id = currentIds.get(i);
+                    pending.get(id).put(page.url(), page);
+                    System.err.println("[multicast] Barrel " + id + " lento/timeout; pendente: " + page.url());
+                }
             }
         }
     }

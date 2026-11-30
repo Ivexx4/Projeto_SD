@@ -39,25 +39,35 @@ public final class GoogolConfig {
 
     /**
      * Devolve uma propriedade textual ou o valor por omissão.
+     * Verifica primeiro nas System Properties (para testes e overrides), depois no ficheiro.
      *
      * @param key chave da propriedade
      * @param def valor por omissão
      * @return valor configurado, sem espaços nas extremidades
      */
     public static String get(String key, String def) {
-        String v = PROPS.getProperty(key);
+        String v = System.getProperty(key);
+        if (v != null && !v.isBlank()) return v.trim();
+        v = PROPS.getProperty(key);
         return (v == null || v.isBlank()) ? def : v.trim();
     }
 
     /**
      * Devolve uma propriedade inteira ou o valor por omissão em caso de ausência/erro.
+     * Verifica primeiro nas System Properties (para testes e overrides), depois no ficheiro.
      *
      * @param key chave da propriedade
      * @param def valor por omissão
      * @return valor inteiro configurado
      */
     public static int getInt(String key, int def) {
-        String v = PROPS.getProperty(key);
+        String v = System.getProperty(key);
+        if (v != null && !v.isBlank()) {
+            try {
+                return Integer.parseInt(v.trim());
+            } catch (NumberFormatException ignored) {}
+        }
+        v = PROPS.getProperty(key);
         if (v == null || v.isBlank()) return def;
         try {
             return Integer.parseInt(v.trim());
@@ -69,13 +79,20 @@ public final class GoogolConfig {
 
     /**
      * Devolve uma propriedade longa ou o valor por omissão em caso de ausência/erro.
+     * Verifica primeiro nas System Properties (para testes e overrides), depois no ficheiro.
      *
      * @param key chave da propriedade
      * @param def valor por omissão
      * @return valor longo configurado
      */
     public static long getLong(String key, long def) {
-        String v = PROPS.getProperty(key);
+        String v = System.getProperty(key);
+        if (v != null && !v.isBlank()) {
+            try {
+                return Long.parseLong(v.trim());
+            } catch (NumberFormatException ignored) {}
+        }
+        v = PROPS.getProperty(key);
         if (v == null || v.isBlank()) return def;
         try {
             return Long.parseLong(v.trim());

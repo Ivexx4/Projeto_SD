@@ -179,19 +179,33 @@ abstract class GatewayTestSupport {
 
     /**
      * Espera até a condição ser verdadeira ou o tempo limite expirar.
+     * Aceita condições que lançam exceções verificadas.
      *
      * @param condition condição a avaliar periodicamente
      * @param timeoutMs tempo máximo de espera em milissegundos
      * @return true se a condição se verificou dentro do prazo
      * @throws InterruptedException se a thread for interrompida
      */
-    protected static boolean await(BooleanSupplier condition, long timeoutMs) throws InterruptedException {
+    protected static boolean await(ThrowingBooleanSupplier condition, long timeoutMs) throws InterruptedException {
         long deadline = System.currentTimeMillis() + timeoutMs;
         while (System.currentTimeMillis() < deadline) {
-            if (condition.getAsBoolean()) return true;
+            try {
+                if (condition.getAsBoolean()) return true;
+            } catch (Exception ignored) {
+                // Espera pelo próximo ciclo
+            }
             Thread.sleep(50);
         }
-        return condition.getAsBoolean();
+        try {
+            return condition.getAsBoolean();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @FunctionalInterface
+    protected interface ThrowingBooleanSupplier {
+        boolean getAsBoolean() throws Exception;
     }
 
     private static void unexport(Remote object) {

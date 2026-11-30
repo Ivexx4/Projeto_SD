@@ -1,9 +1,12 @@
 package pt.uc.sd.googol.barrel;
 
+import java.io.*;
+import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import pt.uc.sd.googol.downloader.PageData;
 import pt.uc.sd.googol.barrel.SearchResult;
+import pt.uc.sd.googol.config.GoogolConfig;
 
 /**
  * Estrutura de dados do índice de um Storage Barrel (thread-safe, em memória).
@@ -455,6 +458,81 @@ public class BarrelIndex {
             }
 
             addPage(url, title, citation, words, links);
+        }
+    }
+
+    /**
+     * Guarda o estado do índice num ficheiro de forma atómica (ficheiro temporário + rename).
+     * O ficheiro contém um {@link BarrelSnapshot} serializado.
+     *
+     * @param file Caminho do ficheiro de destino
+     * @throws IOException se a escrita falhar
+     */
+    public void saveSnapshot(Path file) throws IOException {
+        BarrelSnapshot snap = BarrelSnapshot.fromIndex(this);
+        Path temp = Files.createTempFile(file.getParent(), file.getFileName() + ".tmp", null);
+        try (ObjectOutputStream out = new ObjectOutputStream(Files.newOutputStream(temp))) {
+            out.writeObject(snap);
+        }
+        Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    }
+
+    /**
+     * Carrega o estado do índice a partir de um ficheiro.
+     * Se o ficheiro não existir, não faz nada (inicia vazio).
+     * Se o ficheiro estiver corrompido, avisa e inicia vazio.
+     *
+     * @param file Caminho do ficheiro de origem
+     * @return true se carregou com sucesso, false caso contrário
+     */
+    public boolean loadSnapshot(Path file) {
+        if (!Files.exists(file)) {
+            return false; // sem ficheiro, inicia vazio
+        }
+        try (ObjectInputStream in = new ObjectInputStream(Files.newInputStream(file))) {
+            Object obj = in.readObject();
+            if (obj instanceof BarrelSnapshot snap) {
+                importSnapshot(snap);
+                System.out.println("Estado do Barrel carregado de " + file + " (" + snap.getPageCount() + " páginas).");
+                return true;
+            } else {
+                System.err.println("Aviso: ficheiro " + file + " não contém um BarrelSnapshot válido; inicia vazio.");
+                return false;
+            }
+        } catch (IOException | ClassNotFoundException e) {
+            System.err.println("Aviso: erro ao ler " + file + " (" + e.getMessage() + "); inicia vazio.");
+            return false;
+        }
+    }
+
+    /**
+     * Guarda o snapshot se o índice tiver sido alterado desde a última gravação.
+     * Compara o número de páginas para decidir se vale a pena reescrever.
+     *
+     * @param file Caminho do ficheiro de destino
+     * @return true se gravou, false se não havia alterações
+     */
+    public boolean saveSnapshotIfChanged(Path file) {
+        int currentSize = size();
+        // Carregar o snapshot existente para comparar (se houver)
+        if (Files.exists(file)) {
+            try (ObjectInputStream in = new ObjectInputStream(Files.newInputStream(file))) {
+                Object obj = in.readObject();
+                if (obj instanceof BarrelSnapshot snap) {
+                    if (snap.getPageCount() == currentSize) {
+                        return false; // sem alterações
+                    }
+                }
+            } catch (Exception ignored) {
+                // se não consegue ler, procede à gravação
+            }
+        }
+        try {
+            saveSnapshot(file);
+            return true;
+        } catch (IOException e) {
+            System.err.println("Erro ao gravar snapshot periódico: " + e.getMessage());
+            return false;
         }
     }
 }
