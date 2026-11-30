@@ -1,8 +1,13 @@
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
+import pt.uc.sd.googol.barrel.BarrelServer;
+import pt.uc.sd.googol.barrel.BarrelIndex;
+import pt.uc.sd.googol.downloader.PageData;
+import pt.uc.sd.googol.downloader.ReliableMulticast;
 import java.util.List;
+import java.util.ArrayList;
+
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -140,3 +145,4 @@ class ReplicationTest extends GatewayTestSupport {
                 "Página " + number, "Resumo " + number, words, links);
     }
 }
+

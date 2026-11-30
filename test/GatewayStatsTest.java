@@ -5,6 +5,11 @@ import org.junit.jupiter.api.Test;
 import java.rmi.RemoteException;
 import java.rmi.server.UnicastRemoteObject;
 import java.util.concurrent.atomic.AtomicInteger;
+import pt.uc.sd.googol.gateway.StatsListener;
+import pt.uc.sd.googol.gateway.SystemStats;
+import pt.uc.sd.googol.barrel.BarrelServer;
+import pt.uc.sd.googol.gateway.GatewayServer;
+
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -108,3 +113,4 @@ class GatewayStatsTest extends GatewayTestSupport {
                 "O tempo médio é discriminado pelos 2 Barrels");
     }
 }
+

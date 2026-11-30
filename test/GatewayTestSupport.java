@@ -25,6 +25,9 @@ import java.util.function.BooleanSupplier;
  * temporários apagados no fim de cada teste.
  * </p>
  */
+import pt.uc.sd.googol.gateway.GatewayServer;
+import pt.uc.sd.googol.barrel.BarrelServer;
+
 abstract class GatewayTestSupport {
 
     /** Porto do RMI Registry isolado deste teste. */
@@ -205,3 +208,4 @@ abstract class GatewayTestSupport {
         }
     }
 }
+

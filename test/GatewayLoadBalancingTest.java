@@ -5,6 +5,17 @@ import java.rmi.RemoteException;
 import java.rmi.server.UnicastRemoteObject;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import pt.uc.sd.googol.gateway.GatewayService;
+import pt.uc.sd.googol.barrel.BarrelServer;
+
+import pt.uc.sd.googol.barrel.SearchResult;
+import pt.uc.sd.googol.barrel.BarrelSnapshot;
+import pt.uc.sd.googol.gateway.StatsListener;
+import pt.uc.sd.googol.gateway.SystemStats;
+import pt.uc.sd.googol.downloader.PageData;
+import pt.uc.sd.googol.barrel.Barrel;
+import pt.uc.sd.googol.gateway.GatewayServer;
+
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -174,3 +185,4 @@ class GatewayLoadBalancingTest extends GatewayTestSupport {
         }
     }
 }
+

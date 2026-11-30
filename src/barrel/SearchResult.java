@@ -1,3 +1,5 @@
+package pt.uc.sd.googol.barrel;
+
 import java.io.Serial;
 import java.io.Serializable;
 

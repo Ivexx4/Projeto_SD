@@ -1,9 +1,12 @@
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import pt.uc.sd.googol.client.SearchPage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import pt.uc.sd.googol.client.SearchPage;
+import pt.uc.sd.googol.barrel.BarrelServer;
 
 /**
  * Testes da sincronização automática de um novo Barrel.
@@ -106,3 +109,5 @@ class BarrelSyncTest extends GatewayTestSupport {
         assertEquals(2, barrel.getIndex().size(), "O índice local permanece intacto");
     }
 }
+
+

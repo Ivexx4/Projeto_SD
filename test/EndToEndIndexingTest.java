@@ -12,6 +12,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import pt.uc.sd.googol.barrel.BarrelServer;
+import pt.uc.sd.googol.downloader.BloomFilter;
+import pt.uc.sd.googol.downloader.Downloader;
+import pt.uc.sd.googol.downloader.ReliableMulticast;
+import pt.uc.sd.googol.gateway.GatewayServer;
+import pt.uc.sd.googol.gateway.GatewayService;
+import pt.uc.sd.googol.client.SearchPage;
+
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -77,8 +85,9 @@ class EndToEndIndexingTest extends GatewayTestSupport {
         startGateway();
 
         Set<String> visited = ConcurrentHashMap.newKeySet();
-        multicast = new ReliableMulticast("localhost", registryPort, List.of("1", "2"), 100);
-        downloader = new Downloader(1, "localhost", registryPort, visited, multicast);
+                multicast = new ReliableMulticast("localhost", registryPort, List.of("1", "2"), 100);
+        BloomFilter bloomFilter = new BloomFilter(1_000_000, 5);
+                downloader = new Downloader(1, "localhost", registryPort, visited, bloomFilter, multicast);
         downloaderThread = new Thread(downloader, "downloader-ponta-a-ponta");
         downloaderThread.start();
     }
@@ -178,3 +187,4 @@ class EndToEndIndexingTest extends GatewayTestSupport {
         return html.append("</body></html>").toString();
     }
 }
+

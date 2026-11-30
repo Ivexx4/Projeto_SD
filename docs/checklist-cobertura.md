@@ -58,8 +58,8 @@ renomeado ou um capítulo do relatório desaparecer, a bateria falha.
 | ID | Descrição | Estado | Notas |
 |---|---|---|---|
 | X1 | Aprendizagem computacional distribuída (5 p.) | `NONE` | Não implementado. |
-| X2 | Índice Bloom ou WordID → DocIDs (5 p.) | `NONE` | Foi usado um índice invertido em memória. |
-| X3 | Pesquisas avançadas / ranking (4 p.) | `NONE` | A única heurística é a ordenação por in-links (RF4). |
+| X2 | Índice Bloom ou WordID → DocIDs (5 p.) | `AUTO` | `DownloaderBloomFilterTest#bloomFilterFiltraUrlsVisitados` |
+| X3 | Pesquisas avançadas / ranking (4 p.) | `AUTO` | `AdvancedSearchTest#rankingComBonusNoTitulo`, `AdvancedSearchTest#exclusaoDeTermos` |
 | X4 | Um novo Storage Barrel sincroniza-se (5 p.) | `AUTO` | `BarrelSyncTest#novoBarrelSincronizaIndiceComExistente` |
 | X5 | Outros extras | `NONE` | Sem extras adicionais. |
 

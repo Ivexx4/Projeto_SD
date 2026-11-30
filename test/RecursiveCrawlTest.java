@@ -13,6 +13,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import pt.uc.sd.googol.barrel.BarrelServer;
+import pt.uc.sd.googol.barrel.SearchResult;
+import pt.uc.sd.googol.downloader.BloomFilter;
+import pt.uc.sd.googol.downloader.Downloader;
+import pt.uc.sd.googol.downloader.ReliableMulticast;
+import pt.uc.sd.googol.gateway.GatewayServer;
+import pt.uc.sd.googol.client.SearchPage;
+
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -67,12 +75,12 @@ class RecursiveCrawlTest extends GatewayTestSupport {
         baseUrl = "http://127.0.0.1:" + http.getAddress().getPort();
 
         barrel = startBarrel("1", 0, "irrelevante");
-        startGateway();
+                startGateway();
 
         Set<String> visited = ConcurrentHashMap.newKeySet();
-        ReliableMulticast multicast = new ReliableMulticast(
-                "localhost", registryPort, List.of("1"));
-        downloader = new Downloader(1, "localhost", registryPort, visited, multicast);
+        ReliableMulticast multicast = new ReliableMulticast("localhost", registryPort, List.of("1"));
+        BloomFilter bloomFilter = new BloomFilter(1_000_000, 5);
+        downloader = new Downloader(1, "localhost", registryPort, visited, bloomFilter, multicast);
         downloaderThread = new Thread(downloader, "downloader-recursivo");
         downloaderThread.start();
     }
@@ -134,3 +142,6 @@ class RecursiveCrawlTest extends GatewayTestSupport {
         return html.append("</body></html>").toString();
     }
 }
+
+
+

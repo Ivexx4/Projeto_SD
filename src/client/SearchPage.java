@@ -1,3 +1,7 @@
+package pt.uc.sd.googol.client;
+
+import pt.uc.sd.googol.barrel.SearchResult;
+
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;

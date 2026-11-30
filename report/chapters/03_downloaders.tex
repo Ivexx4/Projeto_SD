@@ -4,7 +4,7 @@ Cada \texttt{Downloader} corre numa thread; vários em paralelo aumentam o desem
 
 \begin{enumerate}
     \item \texttt{take()} pede um URL à fila da Gateway; o URL sai dos pendentes, pelo que só um Downloader o recebe.
-    \item O URL é normalizado (sem espaços nem fragmento \texttt{\#}, só \texttt{http}/\texttt{https}) e registado num conjunto \emph{thread-safe} de visitados.
+    \item O URL é normalizado e verificado num conjunto de visitados. Utilizamos um \texttt{BloomFilter} como filtro inicial, reduzindo acessos desnecessários ao conjunto \emph{thread-safe}.
     \item O jsoup (timeout de 10\,s) extrai título, citação (150 caracteres), palavras e links absolutos.
     \item A página é entregue a todos os Barrels com \texttt{ReliableMulticast.send} (secção~\ref{sec:multicast}).
     \item Os links novos voltam à fila com \texttt{enqueueAll} (3 tentativas).

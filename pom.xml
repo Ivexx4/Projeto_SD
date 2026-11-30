@@ -62,7 +62,7 @@
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.5.0</version>
                 <configuration>
-                    <mainClass>GatewayServer</mainClass>
+                    <mainClass>pt.uc.sd.googol.gateway.GatewayServer</mainClass>
                     <classpathScope>runtime</classpathScope>
                 </configuration>
             </plugin>

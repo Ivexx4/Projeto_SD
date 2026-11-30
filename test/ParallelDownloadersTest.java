@@ -18,6 +18,16 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import pt.uc.sd.googol.barrel.Barrel;
+import pt.uc.sd.googol.barrel.BarrelIndex;
+import pt.uc.sd.googol.barrel.BarrelServer;
+import pt.uc.sd.googol.barrel.BarrelSnapshot;
+import pt.uc.sd.googol.barrel.SearchResult;
+import pt.uc.sd.googol.downloader.BloomFilter;
+import pt.uc.sd.googol.downloader.Downloader;
+import pt.uc.sd.googol.downloader.PageData;
+import pt.uc.sd.googol.downloader.ReliableMulticast;
+
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -92,9 +102,10 @@ class ParallelDownloadersTest extends GatewayTestSupport {
         startGateway();
 
         visited = ConcurrentHashMap.newKeySet();
-        multicast = new ReliableMulticast("localhost", registryPort, List.of("1"), 100);
+                multicast = new ReliableMulticast("localhost", registryPort, List.of("1"), 100);
+        BloomFilter bloomFilter = new BloomFilter(1_000_000, 5);
         for (int i = 1; i <= DOWNLOADERS; i++) {
-            Downloader downloader = new Downloader(i, "localhost", registryPort, visited, multicast);
+                        Downloader downloader = new Downloader(i, "localhost", registryPort, visited, bloomFilter, multicast);
             Thread thread = new Thread(downloader, "downloader-paralelo-" + i);
             downloaders.add(downloader);
             threads.add(thread);
@@ -200,7 +211,9 @@ class ParallelDownloadersTest extends GatewayTestSupport {
         public BarrelSnapshot getSnapshot() { return BarrelSnapshot.fromIndex(index); }
         @Override
         public void applySnapshot(BarrelSnapshot snapshot) {
-            if (snapshot != null) index.importSnapshot(snapshot);
+            index.importSnapshot(snapshot);
         }
     }
 }
+
+

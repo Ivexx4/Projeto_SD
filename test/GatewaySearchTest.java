@@ -3,6 +3,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import pt.uc.sd.googol.barrel.SearchResult;
+import pt.uc.sd.googol.client.SearchPage;
+
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
