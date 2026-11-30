@@ -199,7 +199,26 @@ public class BarrelIndex {
         }
     }
 
-    // ---------------------------- Sincronização por snapshot ----------------------------
+    /**
+     * Devolve todas as páginas indexadas como uma lista de objetos PageData.
+     * Necessário para a replicação via snapshot.
+     */
+    public List<PageData> getAllPages() {
+        lock.readLock().lock();
+        try {
+            List<PageData> all = new ArrayList<>();
+            for (Map.Entry<String, String[]> e : pages.entrySet()) {
+                String url = e.getKey();
+                String[] meta = e.getValue();
+                all.add(new PageData(url, meta[0], meta[1],
+                        pageWords.getOrDefault(url, Collections.emptySet()),
+                        outLinks.getOrDefault(url, Collections.emptySet())));
+            }
+            return all;
+        } finally {
+            lock.readLock().unlock();
+        }
+    }
 
     Map<String, String[]> exportPages() {
         lock.readLock().lock();

@@ -42,7 +42,7 @@ public class ReliableMulticast implements AutoCloseable {
     private final String host;
     private final int port;
     private final Set<String> replicaIds = ConcurrentHashMap.newKeySet();
-    private final Map<String, BarrelReceiver> stubs = new ConcurrentHashMap<>();
+    private final Map<String, Barrel> stubs = new ConcurrentHashMap<>();
     private final Map<String, Map<String, PageData>> pending = new ConcurrentHashMap<>(); // réplica -> URL -> página
     private final ScheduledExecutorService retrier = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "multicast-retry");
@@ -135,11 +135,11 @@ public class ReliableMulticast implements AutoCloseable {
     }
 
     /** Devolve o stub da réplica, procurando-o no Registry se ainda não o temos. */
-    private BarrelReceiver receiver(String id) throws RemoteException, NotBoundException {
-        BarrelReceiver r = stubs.get(id);
+    private Barrel receiver(String id) throws RemoteException, NotBoundException {
+        Barrel r = stubs.get(id);
         if (r == null) {
             Registry registry = LocateRegistry.getRegistry(host, port);
-            r = (BarrelReceiver) registry.lookup(BarrelNode.RECEIVER_PREFIX + id);
+            r = (Barrel) registry.lookup(BarrelServer.NAME_PREFIX + id);
             stubs.put(id, r);
         }
         return r;
@@ -154,8 +154,8 @@ public class ReliableMulticast implements AutoCloseable {
         try {
             Registry registry = LocateRegistry.getRegistry(host, port);
             for (String name : registry.list()) {
-                if (name == null || !name.startsWith(BarrelNode.RECEIVER_PREFIX)) continue;
-                String id = name.substring(BarrelNode.RECEIVER_PREFIX.length());
+                if (name == null || !name.startsWith(BarrelServer.NAME_PREFIX)) continue;
+                String id = name.substring(BarrelServer.NAME_PREFIX.length());
                 if (id.isBlank()) continue;
                 replicaIds.add(id);
                 pending.computeIfAbsent(id, ignored -> new ConcurrentHashMap<>());

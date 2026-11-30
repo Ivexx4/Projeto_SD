@@ -42,7 +42,7 @@ abstract class GatewayTestSupport {
     /** Gateway em teste (pode ser substituída nos testes de reinício). */
     protected GatewayServer gateway;
 
-    private final List<StorageBarrelServer> barrels = new ArrayList<>();
+    private final List<BarrelServer> barrels = new ArrayList<>();
     private final List<Remote> extraRemoteObjects = new ArrayList<>();
 
     /**
@@ -65,7 +65,7 @@ abstract class GatewayTestSupport {
     void releaseResources() {
         closeGateway();
 
-        for (StorageBarrelServer barrel : barrels) {
+        for (BarrelServer barrel : barrels) {
             unexport(barrel);
         }
         barrels.clear();
@@ -96,12 +96,12 @@ abstract class GatewayTestSupport {
      * @return o Barrel criado
      * @throws RemoteException se a exportação RMI ou o registo falharem
      */
-    protected StorageBarrelServer startBarrel(String id, int pages, String commonTerm) throws RemoteException {
-        StorageBarrelServer barrel = new StorageBarrelServer(id);
+    protected BarrelServer startBarrel(String id, int pages, String commonTerm) throws RemoteException {
+        BarrelServer barrel = new BarrelServer(id);
         if (pages > 0) {
             barrel.getIndex().populateSampleData(pages, commonTerm);
         }
-        registry.rebind(StorageBarrelServer.NAME_PREFIX + id, barrel);
+        registry.rebind(BarrelServer.NAME_PREFIX + id, barrel);
         barrels.add(barrel);
         return barrel;
     }
@@ -111,9 +111,9 @@ abstract class GatewayTestSupport {
      *
      * @param barrel Barrel a desligar
      */
-    protected void stopBarrel(StorageBarrelServer barrel) {
+    protected void stopBarrel(BarrelServer barrel) {
         try {
-            registry.unbind(StorageBarrelServer.NAME_PREFIX + barrel.getBarrelId());
+            registry.unbind(BarrelServer.NAME_PREFIX + barrel.getBarrelId());
         } catch (Exception ignored) {
             // O Barrel pode já não estar registado; a queda continua a ser simulada.
         }
