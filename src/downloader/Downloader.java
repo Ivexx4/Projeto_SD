@@ -32,10 +32,13 @@ import java.util.concurrent.ThreadLocalRandom;
  *   <li>devolve à fila os links encontrados.</li>
  * </ol>
  * Vários Downloaders correm em paralelo (ver {@link DownloaderMain}). A Gateway mantém
- * o conjunto persistente de URLs já visitados, garantindo que cada URL é indexado apenas
- * uma vez mesmo com Downloaders em máquinas diferentes. O conjunto local {@code visited}
- * e o BloomFilter servem apenas como otimização para evitar chamadas RMI desnecessárias.
- * Se a Gateway cair, o Downloader volta a ligar-se sozinho.
+ * o conjunto persistente de URLs já visitados e é a autoridade final de deduplicação
+ * (visited/queued/in-flight): qualquer URL devolvido pela fila é processado e
+ * confirmado com {@code ack()}, mesmo que já tenha sido visitado localmente (por
+ * exemplo numa reindexação manual). O conjunto local {@code visited} e o BloomFilter
+ * servem apenas como otimização para filtrar os links descobertos antes de os
+ * devolver à fila, evitando chamadas RMI desnecessárias. Se a Gateway cair, o
+ * Downloader volta a ligar-se sozinho.
  *
  * <p><b>Retry logic:</b> Falhas transitórias (timeout, erro de rede, HTTP 5xx, 429) são
  * repetidas até {@code downloader.max.retries} vezes com backoff exponencial
@@ -110,14 +113,13 @@ public class Downloader implements Runnable {
             }
             url = clean(url);
             if (url != null) {
-                // Otimização local: se o Bloom filter disser que já existe e
-                // o visited local confirmar, ignoramos sem chamar a Gateway.
-                // A Gateway é a autoridade final para deduplicação.
-                if (bloomFilter.mightContain(url) && visited.contains(url)) {
-                    continue; // já processado localmente
-                }
-                // Não está no Bloom filter OU Bloom diz que pode existir mas não está no visited:
-                // processamos e a Gateway fará a deduplicação final ao re-enfileirar links.
+                // Qualquer URL devolvido pela fila é processado e confirmado com ack(),
+                // sempre. A Gateway é a autoridade de deduplicação
+                // (visited/queued/inFlight): um URL re-enfileirado — por exemplo por uma
+                // indexação manual (indexUrl) de um URL que este Downloader já conhecia —
+                // tem de ser reprocessado, não ignorado localmente.
+                // O BloomFilter e o conjunto local alimentam apenas o filtro de links
+                // descobertos (ver {@link #enqueueNew}), para reduzir chamadas RMI.
                 bloomFilter.add(url);
                 visited.add(url);
                 process(url);
@@ -130,78 +132,82 @@ public class Downloader implements Runnable {
         boolean success = false;
         String failureReason = null;
 
-        for (int attempt = 0; attempt <= maxRetries; attempt++) {
-            try {
-                Document doc = Jsoup.connect(url).timeout(TIMEOUT_MS).userAgent("GoogolBot/1.0").get();
+        try {
+            for (int attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    Document doc = Jsoup.connect(url).timeout(TIMEOUT_MS).userAgent("GoogolBot/1.0").get();
 
-                String title = doc.title().isBlank() ? url : doc.title().trim();
-                String text = doc.text();
-                String citation = text.length() > CITATION_CHARS ? text.substring(0, CITATION_CHARS) + "..." : text;
+                    String title = doc.title().isBlank() ? url : doc.title().trim();
+                    String text = doc.text();
+                    String citation = text.length() > CITATION_CHARS ? text.substring(0, CITATION_CHARS) + "..." : text;
 
-                Set<String> words = new LinkedHashSet<>();
-                for (String w : (title + " " + text).toLowerCase().split("[^\\p{L}\\p{N}]+"))
-                    if (!w.isEmpty()) words.add(w);
+                    Set<String> words = new LinkedHashSet<>();
+                    for (String w : (title + " " + text).toLowerCase().split("[^\\p{L}\\p{N}]+"))
+                        if (!w.isEmpty()) words.add(w);
 
-                Set<String> links = new LinkedHashSet<>();
-                for (Element a : doc.select("a[href]")) {
-                    String l = clean(a.attr("abs:href"));
-                    if (l != null && !l.equals(url)) links.add(l);
-                }
+                    Set<String> links = new LinkedHashSet<>();
+                    for (Element a : doc.select("a[href]")) {
+                        String l = clean(a.attr("abs:href"));
+                        if (l != null && !l.equals(url)) links.add(l);
+                    }
 
-                multicast.send(new PageData(url, title, citation, new ArrayList<>(words), new ArrayList<>(links)));
-                enqueueNew(links);
-                System.out.printf("[Downloader] %s (%d palavras, %d links)%n", url, words.size(), links.size());
-                success = true;
-                break; // Sucesso - sai do loop de retry
+                    multicast.send(new PageData(url, title, citation, new ArrayList<>(words), new ArrayList<>(links)));
+                    enqueueNew(links);
+                    System.out.printf("[Downloader] %s (%d palavras, %d links)%n", url, words.size(), links.size());
+                    success = true;
+                    break; // Sucesso - sai do loop de retry
 
-            } catch (UnsupportedMimeTypeException e) {
-                // Conteúdo não-HTML (PDF, imagem, etc.) - falha permanente
-                failureReason = "conteúdo não-HTML (" + e.getMimeType() + ")";
-                break; // Não tenta de novo
+                } catch (UnsupportedMimeTypeException e) {
+                    // Conteúdo não-HTML (PDF, imagem, etc.) - falha permanente
+                    failureReason = "conteúdo não-HTML (" + e.getMimeType() + ")";
+                    break; // Não tenta de novo
 
-            } catch (HttpStatusException e) {
-                int statusCode = e.getStatusCode();
-                // 4xx (exceto 429) = permanente; 5xx e 429 = transitório
-                if (statusCode >= 400 && statusCode < 500 && statusCode != 429) {
+                } catch (HttpStatusException e) {
+                    int statusCode = e.getStatusCode();
+                    // 4xx (exceto 429) = permanente; 5xx e 429 = transitório
+                    if (statusCode >= 400 && statusCode < 500 && statusCode != 429) {
+                        failureReason = "HTTP " + statusCode;
+                        break; // Erro de cliente permanente - não tenta de novo
+                    }
+                    // 5xx ou 429 = transitório, continua para retry
                     failureReason = "HTTP " + statusCode;
-                    break; // Erro de cliente permanente - não tenta de novo
-                }
-                // 5xx ou 429 = transitório, continua para retry
-                failureReason = "HTTP " + statusCode;
-                if (attempt < maxRetries) {
-                    long delay = calculateBackoff(attempt);
-                    System.err.printf("[Downloader] %s falhou (%s), tentativa %d/%d, espera %dms%n",
-                            url, failureReason, attempt + 1, maxRetries, delay);
-                    pause(delay);
-                    continue;
-                }
-                break; // Última tentativa falhou
+                    if (attempt < maxRetries) {
+                        long delay = calculateBackoff(attempt);
+                        System.err.printf("[Downloader] %s falhou (%s), tentativa %d/%d, espera %dms%n",
+                                url, failureReason, attempt + 1, maxRetries, delay);
+                        pause(delay);
+                        continue;
+                    }
+                    break; // Última tentativa falhou
 
-            } catch (SocketTimeoutException | SocketException e) {
-                // Erros de rede/timeout = transitório
-                failureReason = e.getClass().getSimpleName() + ": " + e.getMessage();
-                if (attempt < maxRetries) {
-                    long delay = calculateBackoff(attempt);
-                    System.err.printf("[Downloader] %s falhou (%s), tentativa %d/%d, espera %dms%n",
-                            url, failureReason, attempt + 1, maxRetries, delay);
-                    pause(delay);
-                    continue;
-                }
-                break; // Última tentativa falhou
+                } catch (SocketTimeoutException | SocketException e) {
+                    // Erros de rede/timeout = transitório
+                    failureReason = e.getClass().getSimpleName() + ": " + e.getMessage();
+                    if (attempt < maxRetries) {
+                        long delay = calculateBackoff(attempt);
+                        System.err.printf("[Downloader] %s falhou (%s), tentativa %d/%d, espera %dms%n",
+                                url, failureReason, attempt + 1, maxRetries, delay);
+                        pause(delay);
+                        continue;
+                    }
+                    break; // Última tentativa falhou
 
-            } catch (IOException | RuntimeException e) {
-                // Outros erros (URL mal formado, etc.) - considerar permanente
-                failureReason = e.getClass().getSimpleName() + ": " + e.getMessage();
-                break; // Não tenta de novo
+                } catch (IOException | RuntimeException e) {
+                    // Outros erros (URL mal formado, etc.) - considerar permanente
+                    failureReason = e.getClass().getSimpleName() + ": " + e.getMessage();
+                    break; // Não tenta de novo
+                }
             }
+        } finally {
+            // At-least-once: em qualquer saída de process() (sucesso, falha
+            // permanente ou retries esgotados) o URL é confirmado exatamente uma
+            // vez, para não ficar preso no estado in-flight da Gateway e não ser
+            // reenfileirado pelo timeout.
+            if (!success) {
+                System.err.println("[Downloader] desistiu de " + url + " após " + (maxRetries + 1) + " tentativa(s): " + failureReason);
+            }
+            ack(url);
         }
-
-        if (!success) {
-            System.err.println("[Downloader] desistiu de " + url + " após " + (maxRetries + 1) + " tentativa(s): " + failureReason);
-        }
-
-        // At-least-once: ack() só após último falhanço (ou sucesso) para não bloquear a fila.
-        ack(url);
     }
 
     /**
@@ -216,10 +222,25 @@ public class Downloader implements Runnable {
         return delay + jitter;
     }
 
-    /** Devolve à fila os links descobertos. A Gateway faz a deduplicação centralizada. */
+    /**
+     * Devolve à fila os links descobertos, filtrando primeiro os que este Downloader
+     * já conhece (BloomFilter + conjunto local) para reduzir chamadas RMI à Gateway.
+     * A Gateway continua a ser a autoridade final de deduplicação: um falso positivo do
+     * Bloom filter apenas deixa de enviar o link por este caminho, mas uma indexação
+     * manual ({@code indexUrl}) passa por cima deste filtro e é sempre re-enfileirada.
+     */
     private void enqueueNew(Set<String> links) {
         if (links == null || links.isEmpty()) return;
-        List<String> fresh = new ArrayList<>(links);
+        List<String> fresh = new ArrayList<>();
+        for (String link : links) {
+            // Otimização local: links já conhecidos (com confirmação por visited, para
+            // minimizar o efeito de falsos positivos do Bloom) não são enviados.
+            if (bloomFilter.mightContain(link) && visited.contains(link)) continue;
+            bloomFilter.add(link);
+            visited.add(link);
+            fresh.add(link);
+        }
+        if (fresh.isEmpty()) return;
         for (int attempt = 0; attempt < 3; attempt++) {
             try {
                 queue().enqueueAll(fresh);

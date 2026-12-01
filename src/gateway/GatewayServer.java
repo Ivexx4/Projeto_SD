@@ -21,6 +21,8 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Servidor RPC/RMI Gateway: ponto de entrada único e transparente para os clientes do Googol.
@@ -92,6 +94,13 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     private BufferedWriter queueWriter;
     private int logOpsCount = 0;
 
+    /**
+     * Tokenizador da pesquisa: preserva um prefixo {@code -} quando ele inicia um token seguido de
+     * pelo menos uma letra/número ({@code "java -python" -> ["java", "-python"]}); um traço a meio
+     * de palavra ({@code "ex-aluno"}) continua a ser tratado apenas como separador.
+     */
+    private static final Pattern TOKENIZER = Pattern.compile("(?:^|[^\\p{L}\\p{N}])(-?(?:\\p{L}|\\p{N})+)");
+
     private final AtomicInteger roundRobin = new AtomicInteger();
     private final AtomicBoolean notifyScheduled = new AtomicBoolean();
     private final AtomicBoolean closed = new AtomicBoolean();
@@ -158,6 +167,13 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     public SearchPage search(String query, int page) throws RemoteException {
         String[] terms = normalize(query);
         if (terms.length == 0) return new SearchPage(new ArrayList<>(), 0, pageSize, 0);
+        // Pesquisa com apenas exclusões (ex.: "-python") não tem termos positivos:
+        // devolve uma página vazia sem recorrer aos Barrels.
+        boolean onlyExclusions = true;
+        for (String t : terms) {
+            if (!t.startsWith("-")) { onlyExclusions = false; break; }
+        }
+        if (onlyExclusions) return new SearchPage(new ArrayList<>(), 0, pageSize, 0);
         if (page < 0) page = 0;
         String key = String.join(" ", terms);
 
@@ -192,6 +208,12 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     /**
      * Normaliza a string de pesquisa, convertendo para minúsculas e separando em palavras
      * (letras/números), descartando pontuação — a mesma tokenização usada pelo Downloader.
+     * <p>
+     * Suporte a pesquisas avançadas: um token que comece por {@code -} seguido de pelo menos
+     * uma letra/número mantém o prefixo {@code -} (operador de exclusão, interpretado pelo
+     * {@code BarrelIndex.search}). Um {@code -} isolado ou um traço a meio de palavra
+     * (ex.: {@code ex-aluno}) continua a ser tratado apenas como separador.
+     * </p>
      *
      * @param query String bruta com os termos de pesquisa
      * @return Array de palavras normalizadas (sem entradas vazias)
@@ -200,9 +222,12 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
         if (query == null) return new String[0];
         String q = query.trim().toLowerCase();
         if (q.isEmpty()) return new String[0];
-        // Mesma tokenização usada pelo Downloader: letras/números, ignorando pontuação.
-        String[] raw = q.split("[^\\p{L}\\p{N}]+");
-        return Arrays.stream(raw).filter(s -> !s.isEmpty()).toArray(String[]::new);
+        List<String> terms = new ArrayList<>();
+        Matcher m = TOKENIZER.matcher(q);
+        while (m.find()) {
+            terms.add(m.group(1));
+        }
+        return terms.toArray(new String[0]);
     }
 
     // ------------------------------------------------------------------ failover e balanceamento

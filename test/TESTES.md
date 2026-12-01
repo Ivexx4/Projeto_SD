@@ -34,10 +34,10 @@ Linux/macOS:
 ./mvnw test
 ```
 
-A bateria tem **65 testes** em 17 classes. No fim deve aparecer algo como:
+A bateria tem **69 testes** em 19 classes. No fim deve aparecer algo como:
 
 ```text
-[INFO] Tests run: 65, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 69, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
 ```
 
@@ -112,8 +112,9 @@ Select-String -Path target\surefire-reports\*.txt -Pattern 'FAILURE|ERROR'
 | `CleanStateTest`                |      2 | Limpeza do índice e da fila antes da defesa                                      |
 | `ConfigPropertiesTest`          |      4 | Chaves, valores e leitura de `../googol.properties`                              |
 | `DownloaderRetryTest`           |      5 | Retries em falhas transitórias (5xx, 429, timeout); falha em 4xx                  |
-| `DownloaderRetryTest`           |      5 | Retries em falhas transitórias (5xx, 429, timeout); falha em 4xx                  |
 | `EndToEndIndexingTest`          |      1 | Cliente → Gateway → Downloader → 2 Barrels → pesquisa                            |
+| `GatewayExclusionSearchTest`    |      3 | Pesquisa avançada com exclusões (`-termo`): exclusão, separadores e página vazia |
+| `GatewayReindexTest`            |      1 | Reindexação explícita (indexUrl) de URL já processado reprocessa sem ciclo timeout |
 | `GatewayFailoverTest`           |      2 | Failover com um Barrel caído; erro sem Barrels                                   |
 | `GatewayLoadBalancingTest`      |      4 | Round-robin, um só Barrel, reinício, callback inalcançável                       |
 | `GatewaySearchTest`             |      6 | Paginação, in-links, conjunção, normalização                                     |

@@ -94,13 +94,13 @@ renomeado ou um capítulo do relatório desaparecer, a bateria falha.
 | M | 5 | 1 `AUTO`, 1 `SUITE`, 3 `MANUAL` |
 | D | 5 | 1 `AUTO`, 4 `MANUAL` |
 
-A bateria tem **65 testes** (17 classes), todos verdes:
+A bateria tem **69 testes** (19 classes), todos verdes:
 
 ```text
 AdvancedSearchTest 2 · BarrelPersistenceTest 6 · BarrelRemoteRegistrationTest 3 · 
 BarrelSyncTest 6 · CleanStateTest 2 · ConfigPropertiesTest 4 · 
-DownloaderRetryTest 5 · EndToEndIndexingTest 1 · GatewayFailoverTest 2 · 
-GatewayLoadBalancingTest 4 · GatewaySearchTest 6 · GatewayStatsTest 5 · 
-MulticastParallelTest 3 · ParallelDownloadersTest 1 · RecursiveCrawlTest 1 · 
-ReplicationTest 4 · UrlQueueTest 10
+DownloaderRetryTest 5 · EndToEndIndexingTest 1 · GatewayExclusionSearchTest 3 · 
+GatewayReindexTest 1 · GatewayFailoverTest 2 · GatewayLoadBalancingTest 4 · 
+GatewaySearchTest 6 · GatewayStatsTest 5 · MulticastParallelTest 3 · 
+ParallelDownloadersTest 1 · RecursiveCrawlTest 1 · ReplicationTest 4 · UrlQueueTest 10
 ```
