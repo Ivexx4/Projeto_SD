@@ -38,4 +38,19 @@ class StatsWebSocketHandlerTest {
         assertTrue(messages.getAllValues().get(0).getPayload().contains("\"java\":2"));
         assertTrue(messages.getAllValues().get(1).getPayload().contains("\"java\":3"));
     }
+
+    @Test
+    void duplicateStatsAreNotPublishedAgain() throws Exception {
+        StatsWebSocketHandler handler = new StatsWebSocketHandler(new ObjectMapper());
+        SystemStats stats = new SystemStats(Map.of("java", 2), Map.of("Barrel_1", 10), Map.of("Barrel_1", 0.2));
+        WebSocketSession session = mock(WebSocketSession.class);
+        when(session.isOpen()).thenReturn(true);
+
+        handler.afterConnectionEstablished(session);
+        handler.publish(stats);
+        handler.publish(stats);
+
+        verify(session, times(1)).sendMessage(any(TextMessage.class));
+        org.junit.jupiter.api.Assertions.assertEquals(stats, handler.getLatestStats());
+    }
 }

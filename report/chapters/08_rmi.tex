@@ -15,12 +15,17 @@ A interface \texttt{Barrel} unifica as operações de pesquisa (\texttt{BarrelSe
 
 \section{Callbacks de Estatísticas}
 
-A Gateway aplica o padrão \emph{Observer}:
+A Gateway aplica o padrão \emph{Observer}. O callback pode ser usado diretamente por clientes
+RMI ou pela aplicação Web, que atua como adaptador entre RMI e WebSocket:
 
 \begin{enumerate}
-    \item o cliente envia o seu \texttt{StatsListener} (\texttt{registerStatsListener}) e recebe de imediato o estado inicial (\texttt{SystemStats});
+    \item o subscritor envia o seu \texttt{StatsListener} (\texttt{registerStatsListener}) e recebe de imediato o estado inicial (\texttt{SystemStats});
     \item um monitor invoca \texttt{onStatsChanged(s)} só quando o estado muda (\texttt{!s.equals(lastStats)}), sem refrescamento periódico;
     \item subscritores inalcançáveis (\texttt{RemoteException}) são removidos.
 \end{enumerate}
 
-No cliente, o listener é desexportado (\texttt{unexportObject}) num bloco \texttt{finally} e num \emph{shutdown hook}.
+Na aplicação Web, \texttt{GatewayStatsSubscription} exporta o listener RMI e encaminha os
+snapshots para \texttt{StatsWebSocketHandler}. Este mantém o último estado, envia-o a novas
+sessões e publica alterações no endpoint \texttt{/ws/stats}. No encerramento, o listener Web
+é desregistado e desexportado. No cliente de consola, o listener também é desexportado num
+\emph{shutdown hook}.

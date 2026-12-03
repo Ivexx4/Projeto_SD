@@ -6,9 +6,9 @@
         \toprule
         \textbf{Elemento} & \textbf{Responsabilidades} \\
         \midrule
-        \textbf{Elemento 1} -- Gonçalo Lopes (2024225777) & \emph{Downloaders} (\emph{jsoup}, normalização de URLs, ciclo \emph{take}/\emph{ack}, execução em paralelo), \emph{reliable multicast} para os Barrels (\texttt{ReliableMulticast}) e \emph{Barrel unificado} (\texttt{BarrelServer}). \\
+        \textbf{Elemento 1} -- Gonçalo Lopes (2024225777) & Meta~1: \emph{Downloaders} (\emph{jsoup}, normalização de URLs, ciclo \emph{take}/\emph{ack}, execução em paralelo), \emph{reliable multicast} para os Barrels (\texttt{ReliableMulticast}) e \emph{Barrel unificado} (\texttt{BarrelServer}). Meta~2: restante trabalho da aplicação e requisitos da meta, em termos gerais. \\
         \midrule
-        \textbf{Elemento 2} -- Ivo Rosa (2024209219) & Desenvolvimento da Gateway RMI, \emph{failover} transparente, cache LRU, monitorização/estatísticas com \emph{callbacks}, cliente RMI de consola com \emph{retry} e fila de URLs resiliente com persistência em disco. \\
+        \textbf{Elemento 2} -- Ivo Rosa (2024209219) & Meta~1: desenvolvimento da Gateway RMI, \emph{failover} transparente, cache LRU, monitorização/estatísticas com \emph{callbacks}, cliente RMI de consola com \emph{retry} e fila de URLs resiliente com persistência em disco. Meta~2: integração com o GitHub (OAuth~2.0, pesquisa de código via API REST e pedido de indexação dos URLs encontrados) e integração das estatísticas em tempo real (callback RMI da Gateway para WebSockets e browsers). \\
         \bottomrule
     \end{tabular}
 \end{table}
