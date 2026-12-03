@@ -194,9 +194,41 @@ O comportamento do sistema é totalmente configurável através de `googol.prope
 
 ---
 
-## 6. Testes Automatizados (JUnit 5)
+## 6. Meta 2: estatísticas WebSocket e integração GitHub
 
-O projeto possui uma robusta bateria com **45 testes automatizados** que cobrem todos os requisitos funcionais, tolerância a faltas, persistência e extras:
+O módulo Web Spring Boot mantém a Gateway como ponto de entrada RMI. A aplicação subscreve
+o callback de estatísticas da Gateway e transmite cada alteração para os browsers em
+`/ws/stats`; ao ligar, cada browser também recebe o snapshot mais recente. Não há
+refrescamento periódico.
+
+A página `/integrations` demonstra a receção das estatísticas e a pesquisa de código GitHub.
+O utilizador liga a conta através do OAuth 2.0; depois, uma pesquisa envia os termos para
+`/search/code`, limita os resultados a cinco ficheiros e pede à Gateway que indexe os URLs
+de cada ficheiro.
+
+1. Criar uma **GitHub OAuth App** e definir o callback para
+   `http://localhost:8080/oauth/github/callback`.
+2. Definir as credenciais no ambiente (não as guardar no repositório):
+   ```powershell
+   $env:GITHUB_CLIENT_ID = "..."
+   $env:GITHUB_CLIENT_SECRET = "..."
+   $env:GITHUB_REDIRECT_URI = "http://localhost:8080/oauth/github/callback"
+   ```
+3. Iniciar a Gateway RMI e os restantes componentes como descrito acima.
+4. Iniciar a aplicação Web:
+   ```powershell
+   .\mvnw.cmd spring-boot:run
+   ```
+5. Abrir `http://localhost:8080/integrations`, autorizar no GitHub e experimentar a pesquisa.
+
+Por omissão, a aplicação Web liga-se à Gateway em `localhost:1099`. Para outra máquina,
+configurar `GOOGOL_GATEWAY_HOST` e `GOOGOL_GATEWAY_PORT`. O host da aplicação Web também
+tem de ser alcançável pela Gateway para o callback RMI; em execução distribuída, definir
+`-Djava.rmi.server.hostname=<IP_DA_MAQUINA_WEB>` no arranque da aplicação Web.
+
+## 7. Testes Automatizados (JUnit 5)
+
+O projeto possui uma bateria de testes automatizados que cobre os requisitos funcionais, tolerância a faltas, persistência, extras e as novas integrações:
 
 ```powershell
 .\mvnw.cmd test
@@ -208,3 +240,4 @@ A cobertura de testes inclui validações para:
 - Sincronização por snapshots e multicast (`BarrelSyncTest`, `ReplicationTest`).
 - Filtro de Bloom nos downloaders (`DownloaderBloomFilterTest`).
 - Pesquisa avançada e ranking composto (`AdvancedSearchTest`).
+- Pesquisa GitHub autenticada e envio de atualizações WebSocket.

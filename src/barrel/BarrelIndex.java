@@ -29,6 +29,7 @@ public class BarrelIndex {
     private final Map<String, Set<String>> outLinks = new HashMap<>();      // URL -> URLs para onde aponta
     private final Map<String, Set<String>> incoming = new HashMap<>();      // URL -> URLs que apontam para ele
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
+    private final Object snapshotLock = new Object();
     private long modCount = 0;
     private long lastSavedModCount = -1;
 
@@ -547,7 +548,15 @@ public class BarrelIndex {
         try (ObjectInputStream in = new ObjectInputStream(Files.newInputStream(file))) {
             Object obj = in.readObject();
             if (obj instanceof BarrelSnapshot snap) {
-                importSnapshot(snap);
+                synchronized (snapshotLock) {
+                    lock.writeLock().lock();
+                    try {
+                        importSnapshot(snap);
+                        lastSavedModCount = modCount;
+                    } finally {
+                        lock.writeLock().unlock();
+                    }
+                }
                 System.out.println("Estado do Barrel carregado de " + file + " (" + snap.getPageCount() + " páginas).");
                 return true;
             } else {
@@ -568,25 +577,27 @@ public class BarrelIndex {
      * @return true se gravou, false se não havia alterações
      */
     public boolean saveSnapshotIfChanged(Path file) {
-        long currentMod;
-        lock.readLock().lock();
-        try {
-            currentMod = modCount;
-        } finally {
-            lock.readLock().unlock();
-        }
+        synchronized (snapshotLock) {
+            long currentMod;
+            lock.readLock().lock();
+            try {
+                currentMod = modCount;
+            } finally {
+                lock.readLock().unlock();
+            }
 
-        if (currentMod == lastSavedModCount && Files.exists(file)) {
-            return false;
-        }
+            if (currentMod == lastSavedModCount && Files.exists(file)) {
+                return false;
+            }
 
-        try {
-            saveSnapshot(file);
-            lastSavedModCount = currentMod;
-            return true;
-        } catch (IOException e) {
-            System.err.println("Erro ao gravar snapshot periódico: " + e.getMessage());
-            return false;
+            try {
+                saveSnapshot(file);
+                lastSavedModCount = currentMod;
+                return true;
+            } catch (IOException e) {
+                System.err.println("Erro ao gravar snapshot periódico: " + e.getMessage());
+                return false;
+            }
         }
     }
 }

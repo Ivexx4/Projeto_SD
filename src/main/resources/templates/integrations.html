@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Googol — integrações Meta 2</title>
+</head>
+<body>
+<main>
+    <h1>Googol — integrações</h1>
+
+    <section>
+        <h2>Estatísticas em tempo real</h2>
+        <p id="connection">A ligar ao canal de estatísticas…</p>
+        <pre id="stats">A aguardar estatísticas da Gateway.</pre>
+    </section>
+
+    <section>
+        <h2>Pesquisar código no GitHub e indexar</h2>
+        <p><a href="/oauth/github">Ligar conta GitHub (OAuth 2.0)</a></p>
+        <form id="github-form">
+            <label for="query">Termos da pesquisa Googol</label>
+            <input id="query" name="query" required>
+            <button type="submit">Pesquisar e pedir indexação (máx. 5)</button>
+        </form>
+        <pre id="github-result"></pre>
+    </section>
+</main>
+<script>
+    const connection = document.getElementById("connection");
+    const stats = document.getElementById("stats");
+    const socketProtocol = location.protocol === "https:" ? "wss:" : "ws:";
+    const socket = new WebSocket(`${socketProtocol}//${location.host}/ws/stats`);
+    socket.addEventListener("open", () => connection.textContent = "Ligado; atualiza apenas quando as estatísticas mudam.");
+    socket.addEventListener("message", event => stats.textContent = JSON.stringify(JSON.parse(event.data), null, 2));
+    socket.addEventListener("close", () => connection.textContent = "Ligação WebSocket terminada.");
+    socket.addEventListener("error", () => connection.textContent = "Erro na ligação WebSocket.");
+
+    document.getElementById("github-form").addEventListener("submit", async event => {
+        event.preventDefault();
+        const output = document.getElementById("github-result");
+        output.textContent = "A pesquisar no GitHub…";
+        try {
+            const body = new URLSearchParams({query: document.getElementById("query").value});
+            const response = await fetch("/api/github/search-and-index", {method: "POST", body});
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.message || `Pedido falhou (${response.status}).`);
+            }
+            output.textContent = JSON.stringify(result, null, 2);
+        } catch (error) {
+            output.textContent = error.message;
+        }
+    });
+</script>
+</body>
+</html>

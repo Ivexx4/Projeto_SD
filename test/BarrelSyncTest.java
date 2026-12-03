@@ -1,6 +1,7 @@
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import pt.uc.sd.googol.client.SearchPage;
+import pt.uc.sd.googol.downloader.PageData;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -75,7 +76,15 @@ class BarrelSyncTest extends GatewayTestSupport {
     @DisplayName("A sincronização funde o índice local com o remoto (merge)")
     void fundeIndiceLocalComRemoto() throws Exception {
         BarrelServer origem = startBarrel("1", 10, TERM); // 10 páginas
-        BarrelServer local = startBarrel("2", 3, "outro"); // 3 páginas diferentes
+        BarrelServer local = startBarrel("2", 0, "outro");
+        for (int i = 1; i <= 3; i++) {
+            local.deliver(new PageData(
+                    String.format("https://local.exemplo.sd/pagina%03d", i),
+                    "Página local " + i,
+                    "Conteúdo local",
+                    java.util.List.of("outro"),
+                    java.util.List.of()));
+        }
 
         assertTrue(local.syncFromExistingBarrel(registry),
                 "O Barrel deve sincronizar mesmo já tendo páginas");
