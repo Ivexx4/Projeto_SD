@@ -29,6 +29,8 @@ public class BarrelIndex {
     private final Map<String, Set<String>> outLinks = new HashMap<>();      // URL -> URLs para onde aponta
     private final Map<String, Set<String>> incoming = new HashMap<>();      // URL -> URLs que apontam para ele
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
+    private long modCount = 0;
+    private long lastSavedModCount = -1;
 
     /**
      * Cria uma nova instância de {@code BarrelIndex} com estruturas de indexação vazias.
@@ -51,6 +53,7 @@ public class BarrelIndex {
         if (url == null || title == null) return;
         lock.writeLock().lock();
         try {
+            modCount++;
             removeLocked(url); // idempotência / reindexação limpa
             pages.put(url, new String[]{title, citation != null ? citation : ""});
             Set<String> ws = new HashSet<>();
@@ -262,6 +265,7 @@ public class BarrelIndex {
     public void clear() {
         lock.writeLock().lock();
         try {
+            modCount++;
             invertedIndex.clear();
             pages.clear();
             pageWords.clear();
@@ -363,6 +367,7 @@ public class BarrelIndex {
         if (snap == null) return;
         lock.writeLock().lock();
         try {
+            modCount++;
             invertedIndex.clear();
             pages.clear();
             pageWords.clear();
@@ -409,6 +414,47 @@ public class BarrelIndex {
                 for (Map.Entry<String, Set<String>> e : sin.entrySet()) {
                     incoming.put(e.getKey(), e.getValue() != null ? new HashSet<>(e.getValue()) : new HashSet<>());
                 }
+            }
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
+    /**
+     * Adiciona ou atualiza páginas a partir de um snapshot sem apagar as existentes.
+     * Para o mesmo URL, mantém a versão local existente.
+     *
+     * @param snap Snapshot com as páginas a fundir
+     */
+    public void mergeSnapshot(BarrelSnapshot snap) {
+        if (snap == null) return;
+        lock.writeLock().lock();
+        try {
+            boolean changed = false;
+            Map<String, String[]> sp = snap.getPages();
+            Map<String, Set<String>> spw = snap.getPageWords();
+            Map<String, Set<String>> sol = snap.getOutLinks();
+
+            if (sp != null) {
+                for (Map.Entry<String, String[]> e : sp.entrySet()) {
+                    String url = e.getKey();
+                    if (!pages.containsKey(url)) {
+                        String[] meta = e.getValue();
+                        String title = (meta != null && meta.length > 0) ? meta[0] : url;
+                        String citation = (meta != null && meta.length > 1) ? meta[1] : "";
+                        Set<String> words = (spw != null) ? spw.get(url) : null;
+                        Set<String> links = (sol != null) ? sol.get(url) : null;
+
+                        // Adiciona através do método público para garantir consistência de todas as estruturas
+                        // e incremento do modCount.
+                        addPage(url, title, citation, words, links);
+                        changed = true;
+                    }
+                }
+            }
+            if (changed) {
+                // O modCount já foi incrementado pelo addPage, mas garantimos aqui se necessário.
+                // Na verdade, addPage já faz tudo.
             }
         } finally {
             lock.writeLock().unlock();
@@ -470,11 +516,20 @@ public class BarrelIndex {
      */
     public void saveSnapshot(Path file) throws IOException {
         BarrelSnapshot snap = BarrelSnapshot.fromIndex(this);
-        Path temp = Files.createTempFile(file.getParent(), file.getFileName() + ".tmp", null);
-        try (ObjectOutputStream out = new ObjectOutputStream(Files.newOutputStream(temp))) {
-            out.writeObject(snap);
+        Path parent = file.getParent();
+        if (parent != null) Files.createDirectories(parent);
+        Path temp = Files.createTempFile(parent, file.getFileName() + ".tmp", null);
+        try {
+            try (ObjectOutputStream out = new ObjectOutputStream(Files.newOutputStream(temp))) {
+                out.writeObject(snap);
+            }
+            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException e) {
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException ignored) {}
+            throw e;
         }
-        Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 
     /**
@@ -507,28 +562,27 @@ public class BarrelIndex {
 
     /**
      * Guarda o snapshot se o índice tiver sido alterado desde a última gravação.
-     * Compara o número de páginas para decidir se vale a pena reescrever.
+     * Compara o contador de modificações (modCount) para decidir se vale a pena reescrever.
      *
      * @param file Caminho do ficheiro de destino
      * @return true se gravou, false se não havia alterações
      */
     public boolean saveSnapshotIfChanged(Path file) {
-        int currentSize = size();
-        // Carregar o snapshot existente para comparar (se houver)
-        if (Files.exists(file)) {
-            try (ObjectInputStream in = new ObjectInputStream(Files.newInputStream(file))) {
-                Object obj = in.readObject();
-                if (obj instanceof BarrelSnapshot snap) {
-                    if (snap.getPageCount() == currentSize) {
-                        return false; // sem alterações
-                    }
-                }
-            } catch (Exception ignored) {
-                // se não consegue ler, procede à gravação
-            }
+        long currentMod;
+        lock.readLock().lock();
+        try {
+            currentMod = modCount;
+        } finally {
+            lock.readLock().unlock();
         }
+
+        if (currentMod == lastSavedModCount && Files.exists(file)) {
+            return false;
+        }
+
         try {
             saveSnapshot(file);
+            lastSavedModCount = currentMod;
             return true;
         } catch (IOException e) {
             System.err.println("Erro ao gravar snapshot periódico: " + e.getMessage());

@@ -151,10 +151,14 @@ public class BarrelServer extends UnicastRemoteObject implements Barrel {
     public String getBarrelId() { return barrelId; }
 
     /**
-     * Sincronização automática ao arrancar (copiada de StorageBarrelServer).
+     * Sincronização automática ao arrancar: funde o conteúdo de outra réplica viva
+     * com o conteúdo local (se existir), preservando as versões locais de cada página.
+     *
+     * @param registry Registry RMI onde procurar réplicas
+     * @return true se fundiu dados de outra réplica, false caso contrário
      */
     public boolean syncFromExistingBarrel(Registry registry) {
-        if (registry == null || index.size() > 0) return false;
+        if (registry == null) return false;
         try {
             for (String name : registry.list()) {
                 if (name != null && name.startsWith(NAME_PREFIX) && !name.equals(NAME_PREFIX + barrelId)) {
@@ -162,7 +166,8 @@ public class BarrelServer extends UnicastRemoteObject implements Barrel {
                         Barrel source = (Barrel) registry.lookup(name);
                         BarrelSnapshot snap = source.getSnapshot();
                         if (snap != null && snap.getPageCount() > 0) {
-                            applySnapshot(snap);
+                            index.mergeSnapshot(snap);
+                            System.out.println("Barrel " + barrelId + " fundiu dados da réplica " + name + ".");
                             return true;
                         }
                     } catch (RemoteException | NotBoundException ignored) {}
@@ -222,6 +227,13 @@ public class BarrelServer extends UnicastRemoteObject implements Barrel {
             // Iniciar persistência e carregar estado
             server.start();
 
+            // Sincronização sempre com um par vivo (merge) ANTES de registar
+            if (server.syncFromExistingBarrel(registry)) {
+                System.out.println("Barrel " + id + " sincronizado com sucesso.");
+            } else {
+                System.out.println("Barrel " + id + " não encontrou par para sincronização ou já está atualizado.");
+            }
+
             if (isLocal) {
                 // Registo local: bind direto no Registry
                 registry.rebind(NAME_PREFIX + id, server);
@@ -272,10 +284,6 @@ public class BarrelServer extends UnicastRemoteObject implements Barrel {
                 }
             }));
 
-            // Sincronização só se o índice estiver vazio (não havia dados persistidos)
-            if (server.syncFromExistingBarrel(registry)) {
-                System.out.println("Barrel " + id + " sincronizado.");
-            }
             System.out.println("Barrel " + id + " pronto.");
         } catch (Exception e) {
             e.printStackTrace();

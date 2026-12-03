@@ -72,15 +72,38 @@ class BarrelSyncTest extends GatewayTestSupport {
     }
 
     @Test
-    @DisplayName("A sincronização não sobrescreve um índice local com conteúdo")
-    void naoSobrescreveIndiceLocal() throws Exception {
-        startBarrel("1", 10, TERM);
-        BarrelServer local = startBarrel("2", 3, TERM);
+    @DisplayName("A sincronização funde o índice local com o remoto (merge)")
+    void fundeIndiceLocalComRemoto() throws Exception {
+        BarrelServer origem = startBarrel("1", 10, TERM); // 10 páginas
+        BarrelServer local = startBarrel("2", 3, "outro"); // 3 páginas diferentes
 
-        assertFalse(local.syncFromExistingBarrel(registry),
-                "Um Barrel que já tem páginas não deve ser substituído");
-        assertEquals(3, local.getIndex().size(),
-                "O conteúdo local deve ser preservado");
+        assertTrue(local.syncFromExistingBarrel(registry),
+                "O Barrel deve sincronizar mesmo já tendo páginas");
+        assertEquals(13, local.getIndexSize(),
+                "O conteúdo local e remoto devem ser fundidos");
+    }
+
+    @Test
+    @DisplayName("Páginas entregues durante o arranque (antes do registo) não são perdidas")
+    void deliverDuranteArranqueNaoSePerde() throws Exception {
+        // Barrel 1 já existe
+        startBarrel("1", 5, TERM);
+
+        // Barrel 2 arranca, mas ainda não chamamos o sync/register
+        BarrelServer barrel2 = new BarrelServer("2");
+        barrel2.start();
+
+        // Simulamos entrega RMI direta antes de ele estar no Registry
+        pt.uc.sd.googol.downloader.PageData p = new pt.uc.sd.googol.downloader.PageData(
+                "https://new.com", "New", "Desc", java.util.List.of("new"), java.util.List.of());
+        barrel2.deliver(p);
+
+        // Agora sincroniza com o 1
+        barrel2.syncFromExistingBarrel(registry);
+
+        // Deve ter as 5 do 1 + a que recebeu via deliver
+        assertEquals(6, barrel2.getIndexSize(), "Deve ter as páginas sincronizadas + a recebida via deliver");
+        assertTrue(barrel2.getIndex().search(new String[]{"new"}).size() > 0);
     }
 
     @Test

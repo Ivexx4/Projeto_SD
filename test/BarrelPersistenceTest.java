@@ -225,47 +225,57 @@ class BarrelPersistenceTest {
     }
 
     @Test
-    @DisplayName("Persistência: sincronização só ocorre se índice vazio ao arrancar")
-    void testSyncOnlyWhenEmpty() throws Exception {
+    @DisplayName("Persistência: sincronização funde dados mesmo se já houver locais")
+    void testSyncMergesWithLocalData() throws Exception {
         // Barrel 1 com dados
         BarrelServer server1 = startBarrel("6", registry);
-        Barrel barrel1 = (Barrel) registry.lookup(BarrelServer.NAME_PREFIX + "6");
-        PageData p = new PageData("https://exemplo.pt/p1", "Página 1", "Citação",
+        PageData p1 = new PageData("https://exemplo.pt/p1", "Página 1", "Citação",
                 List.of("googol"), List.of());
-        barrel1.deliver(p);
-        // Não paramos o server1, deixamos ele no registry para o server2 sincronizar
+        server1.deliver(p1);
 
-        // Barrel 2 arranca, sincroniza do Barrel 1 (porque está vazio)
+        // Barrel 2 arranca COM dados locais diferentes
         BarrelServer server2 = new BarrelServer("7");
-        server2.start(); // carrega vazio
-        registry.rebind(BarrelServer.NAME_PREFIX + "7", server2);
+        server2.start();
+        PageData p2 = new PageData("https://exemplo.pt/p2", "Página 2", "Citação",
+                List.of("googol"), List.of());
+        server2.deliver(p2);
 
-        server2.syncFromExistingBarrel(registry);
-        assertEquals(1, server2.getIndexSize(), "Barrel 2 deve sincronizar do Barrel 1");
+        // Sincroniza do Barrel 1
+        assertTrue(server2.syncFromExistingBarrel(registry));
+        assertEquals(2, server2.getIndexSize(), "Barrel 2 deve ter a sua página + a sincronizada");
 
         stopBarrel(server2, "7", registry);
-
-        // Barrel 3 arranca COM dados persistidos (não deve sincronizar)
-        // Primeiro, criar Barrel 8 com dados e parar
-        BarrelServer server8a = startBarrel("8", registry);
-        PageData p3 = new PageData("https://exemplo.pt/p3", "Página 3", "Citação 3",
-                List.of("googol"), List.of());
-        server8a.deliver(p3);
-        stopBarrel(server8a, "8", registry);
-
-        // Agora arrancar Barrel 8 novamente - tem dados persistidos, não deve sincronizar
-        // (o Barrel 6 ainda está no registry com 1 página, Barrel 8 tem 1 página diferente)
-        BarrelServer server8b = startBarrel("8", registry);
-
-        // Tentar sincronizar - não deve fazer nada porque index.size() > 0
-        server8b.syncFromExistingBarrel(registry);
-
-        assertEquals(1, server8b.getIndexSize(), "Barrel 8 deve manter dados persistidos, não sincronizar");
-        List<SearchResult> results = server8b.search(new String[]{"googol"});
-        assertEquals(1, results.size());
-        assertEquals("https://exemplo.pt/p3", results.get(0).getUrl(), "Deve ser a página 3, não a 1");
-
-        stopBarrel(server8b, "8", registry);
         stopBarrel(server1, "6", registry);
+    }
+
+    @Test
+    @DisplayName("Persistência: reindexar uma página provoca nova gravação (modCount)")
+    void testReindexCausesSave() throws Exception {
+        BarrelServer server = startBarrel("10", registry);
+        Path dataFile = tempDir.resolve("barrel_10.dat");
+
+        // 1. Adicionar página
+        PageData p = new PageData("https://exemplo.pt/p1", "Título 1", "Citação",
+                List.of("palavra"), List.of());
+        server.deliver(p);
+        server.stop(); // força gravação
+        assertTrue(Files.exists(dataFile));
+        long mtime1 = Files.getLastModifiedTime(dataFile).toMillis();
+
+        Thread.sleep(150);
+
+        // 2. Reiniciar e atualizar a mesma página (mesmo URL, conteúdo diferente)
+        BarrelServer server2 = startBarrel("10", registry);
+        assertEquals(1, server2.getIndexSize());
+        PageData p_updated = new PageData("https://exemplo.pt/p1", "Título Alterado", "Citação",
+                List.of("palavra"), List.of());
+        server2.deliver(p_updated);
+        assertEquals(1, server2.getIndexSize(), "Número de páginas mantém-se");
+
+        server2.stop(); // Deve gravar porque modCount aumentou
+        long mtime2 = Files.getLastModifiedTime(dataFile).toMillis();
+        assertTrue(mtime2 > mtime1 + 100, "Deve ter gravado o ficheiro após atualização da página (mtime1=" + mtime1 + ", mtime2=" + mtime2 + ")");
+
+        stopBarrel(server2, "10", registry);
     }
 }
