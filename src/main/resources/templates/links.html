@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ligações recebidas | Googol</title>
+    <link rel="stylesheet" th:href="@{/styles.css}">
+</head>
+<body>
+<main class="container">
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">Googol Web</p>
+            <h1>Ligações recebidas</h1>
+        </div>
+        <a class="button secondary" th:href="@{/}">Início</a>
+    </header>
+    <section class="panel">
+        <p class="result-url" th:text="${url}">URL consultado</p>
+        <p th:if="${#lists.isEmpty(links)}" class="muted">Não são conhecidas páginas com ligação para este URL.</p>
+        <ul>
+            <li th:each="link : ${links}"><a th:href="${link}" th:text="${link}">Página de origem</a></li>
+        </ul>
+    </section>
+</main>
+</body>
+</html>

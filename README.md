@@ -6,7 +6,7 @@ Sistemas Distribuídos 2026/27 · Gonçalo Lopes (2024225777) e Ivo Rosa (202420
 
 ## 1. Visão Geral da Arquitetura
 
-O **Googol** é um motor de pesquisa totalmente distribuído, tolerante a faltas e modular, desenvolvido em **Java 17+** com recurso a **Java RMI (Remote Method Invocation)**. O sistema está organizado em pacotes coesos (`pt.uc.sd.googol.*`) e divide-se em quatro componentes principais independentes:
+O **Googol** é um motor de pesquisa totalmente distribuído, tolerante a faltas e modular, desenvolvido em **Java 25+** com recurso a **Java RMI (Remote Method Invocation)**. O sistema está organizado em pacotes coesos (`pt.uc.sd.googol.*`) e divide-se em quatro componentes principais independentes:
 
 1. **Gateway RPC/RMI** (`pt.uc.sd.googol.gateway`):
    - Ponto de entrada único e transparente para os clientes.
@@ -39,7 +39,7 @@ A documentação detalhada da arquitetura e especificações encontra-se em `rep
 
 ## 2. Requisitos de Execução
 
-- **Java Development Kit (JDK) 17 ou superior** (testado e validado com Java 23).
+- **Java Development Kit (JDK) 25 ou superior** (Java 25 é a versão LTS alvo).
 - **Apache Maven Wrapper** (`mvnw` / `mvnw.cmd`) incluído no repositório — **não é necessário instalar o Maven localmente nem configurar plugins numa IDE**.
 - A ligação à Internet é necessária apenas na primeira execução do Maven para descarregar as dependências de compilação e teste (como o *jsoup* e o *JUnit 5*).
 
@@ -194,17 +194,34 @@ O comportamento do sistema é totalmente configurável através de `googol.prope
 
 ---
 
-## 6. Testes Automatizados (JUnit 5)
+## 6. Módulo Web (Meta 2)
 
-O projeto possui uma robusta bateria com **45 testes automatizados** que cobrem todos os requisitos funcionais, tolerância a faltas, persistência e extras:
+O módulo Spring Boot oferece uma interface Thymeleaf e uma API REST sobre a Gateway RMI. Inicie primeiro a Gateway, os Barrels e os Downloaders conforme a secção 4; depois, num terminal com JDK 25:
 
 ```powershell
-.\mvnw.cmd test
+.\mvnw.cmd spring-boot:run
 ```
 
-A cobertura de testes inclui validações para:
-- Conectividade e failover RMI (`GatewayFailoverTest`, `GatewayLoadBalancingTest`).
-- Indexação e persistência da fila (`UrlQueueTest`, `CleanStateTest`).
-- Sincronização por snapshots e multicast (`BarrelSyncTest`, `ReplicationTest`).
-- Filtro de Bloom nos downloaders (`DownloaderBloomFilterTest`).
-- Pesquisa avançada e ranking composto (`AdvancedSearchTest`).
+Abra `http://localhost:8080`. O módulo permite submeter URLs para indexação, pesquisar com paginação de 10 resultados, consultar ligações recebidas e observar estatísticas via WebSocket (`/ws/stats`). A Gateway é configurável por `GOOGOL_GATEWAY_HOST` e `GOOGOL_GATEWAY_PORT`.
+
+Endpoints JSON:
+
+| Método | Caminho | Função |
+|---|---|---|
+| `GET` | `/api/search?query=...&page=0` | Pesquisar |
+| `POST` | `/api/index` | Submeter `{"url":"https://..."}` para indexação |
+| `GET` | `/api/links?url=...` | Consultar ligações recebidas |
+| `GET` | `/api/stats` | Obter estatísticas |
+| `POST` | `/api/ai/summary` | Resumir a página atual de resultados |
+
+O resumo usa a OpenAI Responses API. Configure `OPENAI_API_KEY` no ambiente do servidor; a chave nunca é enviada ao browser nem deve ser guardada no repositório. `OPENAI_MODEL` e `OPENAI_BASE_URL` podem substituir os valores por omissão. O acesso standard à API OpenAI usa Bearer API key, não OAuth 2.0; qualquer integração OAuth 2.0 adicional deve ser documentada separadamente.
+
+## 7. Testes Automatizados
+
+Execute a compilação e a bateria completa (**85 testes em 23 classes**, na configuração atual) com:
+
+```powershell
+.\mvnw.cmd clean verify
+```
+
+Os testes cobrem o backend RMI, os fluxos MVC/Thymeleaf, os endpoints REST, a publicação de estatísticas por WebSocket e a integração OpenAI através de um servidor HTTP simulado. Os testes OpenAI não precisam de uma chave real nem fazem pedidos pagos.
