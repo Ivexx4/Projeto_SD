@@ -33,6 +33,7 @@ class ConfigPropertiesTest {
             "queue.file",
             "queue.compact.threshold",
             "queue.inflight.timeout.ms",
+            "crawler.max.depth",
             "barrel.replicas",
             "downloader.threads");
 
@@ -59,6 +60,7 @@ class ConfigPropertiesTest {
         assertTrue(inteiro(props, "queue.compact.threshold") > 0, "O limiar de compactação é positivo");
         assertTrue(longo(props, "cache.ttl.ms") >= 0, "O TTL da cache não pode ser negativo");
         assertTrue(longo(props, "queue.inflight.timeout.ms") > 0, "O timeout dos pedidos é positivo");
+        assertTrue(inteiro(props, "crawler.max.depth") >= 0, "A profundidade máxima não pode ser negativa");
         assertTrue(inteiro(props, "downloader.threads") >= 1, "Tem de haver pelo menos um Downloader");
         assertTrue(!props.getProperty("barrel.replicas").isBlank(),
                 "A lista de réplicas não pode estar vazia");

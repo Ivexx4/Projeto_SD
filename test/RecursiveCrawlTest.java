@@ -54,7 +54,8 @@ class RecursiveCrawlTest extends GatewayTestSupport {
         pages.put("/", page("Raiz", "inicio raiz", "/a", "/b", "/a#repetido", "mailto:teste@example.com"));
         pages.put("/a", page("Alfa", "pagina alfa", "/c", "/", "/b#topo"));
         pages.put("/b", page("Beta", "pagina beta", "/a"));
-        pages.put("/c", page("Gama", "pagina gama"));
+        pages.put("/c", page("Gama", "pagina gama", "/d"));
+        pages.put("/d", page("Delta", "pagina delta"));
 
         http = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         http.createContext("/", exchange -> {
@@ -111,6 +112,8 @@ class RecursiveCrawlTest extends GatewayTestSupport {
         assertSingleResult(TERM_A, baseUrl + "/a");
         assertSingleResult(TERM_B, baseUrl + "/b");
         assertSingleResult(TERM_C, baseUrl + "/c");
+        assertTrue(barrel.getIndex().search(new String[]{"delta"}).isEmpty(),
+                "Uma página a três níveis de profundidade não deve ser indexada");
 
         assertEquals(List.of(baseUrl + "/a"), barrel.getIndex().incomingLinks(baseUrl + "/"),
                 "A raiz recebe uma única ligação, apesar de /a apontar para ela duas vezes");

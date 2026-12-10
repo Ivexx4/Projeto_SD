@@ -109,6 +109,47 @@ class UrlQueueTest extends GatewayTestSupport {
     }
 
     @Test
+    @DisplayName("A profundidade máxima é respeitada depois de reiniciar a Gateway")
+    void limiteDeProfundidadePersisteAposReinicio() throws Exception {
+        String root = "https://example.com/root";
+        String levelOne = "https://example.com/one";
+        String levelTwo = "https://example.com/two";
+        String levelThree = "https://example.com/three";
+
+        assertTrue(gateway.indexUrl(root));
+        assertEquals(root, gateway.take());
+        gateway.enqueueChildren(root, List.of(levelOne));
+        gateway.ack(root);
+
+        restartGateway();
+
+        assertEquals(levelOne, gateway.take());
+        gateway.enqueueChildren(levelOne, List.of(levelTwo));
+        gateway.ack(levelOne);
+        assertEquals(levelTwo, gateway.take());
+        gateway.enqueueChildren(levelTwo, List.of(levelThree));
+        gateway.ack(levelTwo);
+
+        assertEquals(0, gateway.size(), "A página acima do limite não deve entrar na fila");
+    }
+
+    @Test
+    @DisplayName("Uma fila antiga é retomada no limite, sem expandir novamente o crawler")
+    void filaAntigaNaoRecomecaNoNivelZero() throws Exception {
+        closeGateway();
+        java.nio.file.Files.writeString(
+                queueFile.toPath(),
+                "+ https://example.com/legacy" + System.lineSeparator());
+        startGateway();
+
+        String legacy = gateway.take();
+        gateway.enqueueChildren(legacy, List.of("https://example.com/child"));
+        gateway.ack(legacy);
+
+        assertEquals(0, gateway.size(), "URLs legados não devem iniciar uma nova expansão recursiva");
+    }
+
+    @Test
     @DisplayName("Dois Downloaders simulados nunca processam o mesmo URL (deduplicação centralizada)")
     void doisDownloadersNaoDuplicamUrl() throws Exception {
         // Simula dois Downloaders obtendo stubs separados da mesma Gateway

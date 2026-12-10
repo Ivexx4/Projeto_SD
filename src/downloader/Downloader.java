@@ -50,7 +50,7 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public class Downloader implements Runnable {
     private static final int TIMEOUT_MS = 10_000;
-    private static final int CITATION_CHARS = 150;
+    private static final int CITATION_CHARS = 600;
     private static final long IDLE_MS = 1000;
     private static final long RECONNECT_MS = 2000;
 
@@ -141,8 +141,8 @@ public class Downloader implements Runnable {
                     Document doc = Jsoup.connect(url).timeout(TIMEOUT_MS).userAgent("GoogolBot/1.0").get();
 
                     String title = doc.title().isBlank() ? url : doc.title().trim();
-                    String text = doc.text();
-                    String citation = text.length() > CITATION_CHARS ? text.substring(0, CITATION_CHARS) + "..." : text;
+                    String text = extractContentText(doc);
+                    String citation = createCitation(text);
 
                     Set<String> words = new LinkedHashSet<>();
                     for (String w : (title + " " + text).toLowerCase().split("[^\\p{L}\\p{N}]+"))
@@ -155,7 +155,7 @@ public class Downloader implements Runnable {
                     }
 
                     multicast.send(new PageData(url, title, citation, new ArrayList<>(words), new ArrayList<>(links)));
-                    enqueueNew(links);
+                    enqueueNew(url, links);
                     System.out.printf("[Downloader] %s (%d palavras, %d links)%n", url, words.size(), links.size());
                     success = true;
                     break; // Sucesso - sai do loop de retry
@@ -214,6 +214,27 @@ public class Downloader implements Runnable {
         }
     }
 
+    static String extractContentText(Document doc) {
+        Element main = doc.selectFirst("main, article, [role=main]");
+        Element content = main != null
+                ? main.clone()
+                : doc.body() != null ? doc.body().clone() : doc.clone();
+        content.select(
+                "script, style, noscript, template, svg, iframe, canvas, nav, footer, aside, form, "
+                        + "[hidden], [aria-hidden=true], [role=navigation], [role=banner], [role=contentinfo]")
+                .remove();
+        if (main == null) {
+            content.select("header").remove();
+        }
+        return content.text();
+    }
+
+    static String createCitation(String text) {
+        return text.length() > CITATION_CHARS
+                ? text.substring(0, CITATION_CHARS) + "..."
+                : text;
+    }
+
     /**
      * Calcula o atraso de backoff exponencial com jitter.
      * baseDelay * 2^attempt, limitado a maxDelay, mais jitter aleatório (0-25%).
@@ -233,7 +254,7 @@ public class Downloader implements Runnable {
      * Bloom filter apenas deixa de enviar o link por este caminho, mas uma indexação
      * manual ({@code indexUrl}) passa por cima deste filtro e é sempre re-enfileirada.
      */
-    private void enqueueNew(Set<String> links) {
+    private void enqueueNew(String parentUrl, Set<String> links) {
         if (links == null || links.isEmpty()) return;
         List<String> fresh = new ArrayList<>();
         for (String link : links) {
@@ -247,7 +268,7 @@ public class Downloader implements Runnable {
         if (fresh.isEmpty()) return;
         for (int attempt = 0; attempt < 3; attempt++) {
             try {
-                queue().enqueueAll(fresh);
+                queue().enqueueChildren(parentUrl, fresh);
                 return;
             } catch (RemoteException | NotBoundException e) {
                 queue = null;

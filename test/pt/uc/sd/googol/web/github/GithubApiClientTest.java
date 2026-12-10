@@ -35,10 +35,11 @@ class GithubApiClientTest {
             StringBuilder items = new StringBuilder("{\"items\":[");
             for (int i = 0; i < 7; i++) {
                 if (i > 0) items.append(',');
-                items.append("{\"name\":\"file").append(i)
-                        .append(".java\",\"repository\":{\"full_name\":\"owner/repo\"},")
-                        .append("\"html_url\":\"https://github.com/owner/repo/blob/main/file")
-                        .append(i).append(".java\"}");
+                String filename = i == 0 ? "file 0.java" : "file" + i + ".java";
+                items.append("{\"name\":\"").append(filename)
+                        .append("\",\"repository\":{\"full_name\":\"owner/repo\"},")
+                        .append("\"html_url\":\"https://github.com/owner/repo/blob/main/")
+                        .append(filename).append("\"}");
             }
             byte[] body = items.append("]}").toString().getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
@@ -68,7 +69,8 @@ class GithubApiClientTest {
         var files = client.searchCode("oauth-token", "distributed systems");
 
         assertEquals(5, files.size());
-        assertEquals("file0.java", files.get(0).name());
+        assertEquals("file 0.java", files.get(0).name());
+        assertEquals("https://github.com/owner/repo/blob/main/file%200.java", files.get(0).url());
         assertEquals("Bearer oauth-token", authorization.get());
         assertEquals("2026-03-10", apiVersion.get());
         assertTrue(query.get().contains("distributed systems in:file"));

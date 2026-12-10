@@ -4,9 +4,11 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.ModelAndView;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -61,6 +63,18 @@ public class GithubOAuthController {
         request.changeSessionId();
         session.setAttribute(TOKEN_ATTRIBUTE, token);
         return "redirect:/integrations";
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ModelAndView oauthFailure(ResponseStatusException exception) {
+        ModelAndView modelAndView = new ModelAndView("unavailable");
+        modelAndView.addObject(
+                "message",
+                exception.getReason() == null
+                        ? "Falha na autorização GitHub (HTTP " + exception.getStatusCode().value() + ")."
+                        : exception.getReason());
+        modelAndView.setStatus(exception.getStatusCode());
+        return modelAndView;
     }
 
     static String accessToken(HttpSession session) {

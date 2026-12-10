@@ -42,16 +42,8 @@
 
     <section class="panel">
         <h2>Pesquisar e indexar ficheiros no GitHub</h2>
-        <form action="/github/index" method="post" class="inline-form">
-            <label class="sr-only" for="github-query">Termos no GitHub</label>
-            <input id="github-query" name="query" type="search" maxlength="200"
-                   placeholder="Ex.: distributed systems" required>
-            <label class="sr-only" for="github-repository">Repositório opcional</label>
-            <input id="github-repository" name="repository"
-                   placeholder="owner/repository (opcional)">
-            <button type="submit">Pesquisar no GitHub</button>
-        </form>
-        <p class="muted">Os ficheiros encontrados são enviados para a fila RMI do Googol.</p>
+        <p class="muted">Liga a tua conta GitHub por OAuth para pesquisar código e enviar ficheiros para indexação.</p>
+        <a class="button" th:href="@{/integrations}">Abrir integrações GitHub</a>
     </section>
 
     <section class="panel">

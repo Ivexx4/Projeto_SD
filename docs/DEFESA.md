@@ -99,9 +99,11 @@ No menu do cliente, demonstrar:
    sair dessa visualização.
 6. Escolher `0` para sair do cliente.
 
-O crawler segue iterativamente os links HTTP/HTTPS descobertos, sem limite de
-profundidade ou de domínio. Para evitar uma exploração extensa, usar um site
-controlado e parar os Downloaders com `Ctrl+C` quando a demonstração terminar.
+O crawler segue iterativamente os links HTTP/HTTPS até à profundidade definida por
+`crawler.max.depth` em `googol.properties` na Gateway (por omissão, `2`; o URL
+submetido é nível `0`). Não há limite de domínio nem de quantidade de links em cada
+nível, pelo que uma página com muitos links ainda pode gerar uma fila grande. Usar um
+site controlado e parar os Downloaders com `Ctrl+C` quando a demonstração terminar.
 
 ## 3. Demonstração em duas máquinas
 
@@ -200,8 +202,8 @@ foreach ($line in Get-Content -LiteralPath .env) {
 ```
 
 Antes de arrancar, configurar o `.env` na Máquina 2, incluindo
-`GOOGOL_GATEWAY_HOST=172.20.10.3`, o Client ID/Secret da OAuth App e, se necessário,
-`GEMINI_API_KEY`. Para os passos da OAuth App, consultar a secção “Configurar
+`GOOGOL_GATEWAY_HOST=172.20.10.2`, `GOOGOL_GATEWAY_PORT=1099` e o Client ID/Secret
+da OAuth App. Para os passos da OAuth App, consultar a secção “Configurar
 GitHub OAuth no Windows” do README. O `.env` está ignorado pelo Git; não guardar
 credenciais em `googol.properties` ou em capturas de ecrã. O callback
 `localhost` funciona quando o browser e o servidor Web estão na Máquina 2.

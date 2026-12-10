@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 import java.rmi.RemoteException;
+import pt.uc.sd.googol.web.openai.GitHubIndexException;
 
 @ControllerAdvice(assignableTypes = WebPageController.class)
 public class WebPageExceptionHandler {
@@ -22,6 +23,13 @@ public class WebPageExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public String invalidRequest(IllegalArgumentException e, Model model) {
+        model.addAttribute("message", e.getMessage());
+        return "unavailable";
+    }
+
+    @ExceptionHandler(GitHubIndexException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public String githubIndexUnavailable(GitHubIndexException e, Model model) {
         model.addAttribute("message", e.getMessage());
         return "unavailable";
     }

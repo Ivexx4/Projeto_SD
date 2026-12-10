@@ -59,6 +59,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     private final int cacheMax;
     private final int compactThreshold;
     private final long inFlightTimeoutMs;
+    private final int maxCrawlDepth;
 
     /**
      * Interface funcional interna para encapsular invocações remotas a um {@link Barrel}.
@@ -73,6 +74,8 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
      * Entrada na cache LRU de pesquisas, contendo a lista completa de resultados e o timestamp de expiração.
      */
     private record CacheEntry(List<SearchResult> results, long expires) {}
+
+    private record QueueFileEntry(String url, int depth) {}
 
     @SuppressWarnings("FieldCanBeLocal")
     private static Registry registryRef; // referência forte ao registry criado localmente
@@ -91,6 +94,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     private final Set<String> queued = new LinkedHashSet<>();        // pendentes + em processamento (ordem FIFO preservada)
     private final Map<String, Long> inFlight = new HashMap<>();      // URL -> instante do take()
     private final Set<String> visited = new LinkedHashSet<>();       // URLs que já foram enfileirados alguma vez (persistente)
+    private final Map<String, Integer> crawlDepth = new HashMap<>(); // menor profundidade conhecida por URL
     private final File queueFile;
     private BufferedWriter queueWriter;
     private int logOpsCount = 0;
@@ -140,6 +144,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
         this.cacheMax = Math.max(1, GoogolConfig.getInt("cache.max.entries", 200));
         this.compactThreshold = Math.max(1, GoogolConfig.getInt("queue.compact.threshold", 200));
         this.inFlightTimeoutMs = Math.max(1_000, GoogolConfig.getLong("queue.inflight.timeout.ms", 120_000));
+        this.maxCrawlDepth = Math.max(0, GoogolConfig.getInt("crawler.max.depth", 2));
 
         this.cache = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
             @Override protected boolean removeEldestEntry(Map.Entry<String, CacheEntry> e) {
@@ -356,13 +361,19 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
         synchronized (queueLock) {
             // Se já está pendente ou em processamento, não duplicar
             if (queued.contains(clean)) {
+                Integer previousDepth = crawlDepth.put(clean, 0);
+                if (previousDepth != null && previousDepth != 0) {
+                    appendLogEntry("+ 0 " + clean);
+                    afterLogWriteLocked();
+                }
                 return true;
             }
             // Se já foi visitado, remove do visited para permitir reindexar
             visited.remove(clean);
             urlQueue.add(clean);
             queued.add(clean);
-            appendLogEntry("+ " + clean);
+            crawlDepth.put(clean, 0);
+            appendLogEntry("+ 0 " + clean);
             afterLogWriteLocked();
         }
         return true;
@@ -404,7 +415,8 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
             if (queued.add(clean)) {
                 urlQueue.add(clean);
                 visited.add(clean);
-                appendLogEntry("+ " + clean);
+                crawlDepth.put(clean, 0);
+                appendLogEntry("+ 0 " + clean);
                 afterLogWriteLocked();
             }
         }
@@ -432,7 +444,41 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
                 if (queued.add(clean)) {
                     urlQueue.add(clean);
                     visited.add(clean);
-                    appendLogEntry("+ " + clean);
+                    crawlDepth.put(clean, 0);
+                    appendLogEntry("+ 0 " + clean);
+                    added = true;
+                }
+            }
+            if (added) afterLogWriteLocked();
+        }
+    }
+
+    @Override
+    public void enqueueChildren(String parentUrl, List<String> urls) throws RemoteException {
+        if (parentUrl == null || urls == null || urls.isEmpty()) return;
+        synchronized (queueLock) {
+            int parentDepth = crawlDepth.getOrDefault(parentUrl.trim(), maxCrawlDepth);
+            if (parentDepth >= maxCrawlDepth) return;
+            int childDepth = parentDepth + 1;
+            boolean added = false;
+            for (String url : urls) {
+                if (!validUrl(url)) continue;
+                String clean = url.trim();
+                Integer previousDepth = crawlDepth.get(clean);
+                if (previousDepth != null && previousDepth <= childDepth) continue;
+
+                if (queued.contains(clean)) {
+                    crawlDepth.put(clean, childDepth);
+                    appendLogEntry("+ " + childDepth + " " + clean);
+                    added = true;
+                    continue;
+                }
+                if (visited.contains(clean)) continue;
+                if (queued.add(clean)) {
+                    urlQueue.add(clean);
+                    visited.add(clean);
+                    crawlDepth.put(clean, childDepth);
+                    appendLogEntry("+ " + childDepth + " " + clean);
                     added = true;
                 }
             }
@@ -474,7 +520,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
             if (inFlight.remove(clean) == null) return; // já confirmado/re-enfileirado
             queued.remove(clean);
             visited.add(clean); // URL processado = visitado (persistência de deduplicação)
-            appendLogEntry("- " + clean);
+            appendLogEntry("- " + crawlDepth.getOrDefault(clean, maxCrawlDepth) + " " + clean);
             afterLogWriteLocked();
         }
     }
@@ -529,15 +575,17 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
                         line = line.trim();
                         if (line.isEmpty()) continue;
                         if (line.startsWith("+ ")) {
-                            String u = line.substring(2).trim();
+                            QueueFileEntry entry = parseQueueFileEntry(line.substring(2));
+                            String u = entry.url();
                             if (!u.isEmpty()) {
                                 if (queued.add(u)) {
                                     urlQueue.add(u);
                                 }
                                 visited.add(u); // URLs enfileirados são visitados
+                                crawlDepth.put(u, entry.depth());
                             }
                         } else if (line.startsWith("- ")) {
-                            String u = line.substring(2).trim();
+                            String u = parseQueueFileEntry(line.substring(2)).url();
                             if (!u.isEmpty()) {
                                 queued.remove(u);
                                 urlQueue.remove(u);
@@ -545,9 +593,11 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
                             }
                         } else if (line.startsWith("S ")) {
                             // Linha de URL visitado (semântica persistente)
-                            String u = line.substring(2).trim();
+                            QueueFileEntry entry = parseQueueFileEntry(line.substring(2));
+                            String u = entry.url();
                             if (!u.isEmpty()) {
                                 visited.add(u);
+                                crawlDepth.put(u, entry.depth());
                             }
                         } else {
                             // Compatibilidade com ficheiros simples contendo 1 URL por linha
@@ -555,6 +605,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
                                 urlQueue.add(line);
                             }
                             visited.add(line);
+                            crawlDepth.put(line, maxCrawlDepth);
                         }
                     }
                     System.out.println("Fila de URLs restaurada do disco com " + urlQueue.size() + " URLs pendentes (" + visited.size() + " visitados).");
@@ -565,6 +616,22 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
             inFlight.clear();
             compactLogLocked(true);
         }
+    }
+
+    private QueueFileEntry parseQueueFileEntry(String value) {
+        String clean = value.trim();
+        int separator = clean.indexOf(' ');
+        if (separator > 0) {
+            try {
+                int depth = Integer.parseInt(clean.substring(0, separator));
+                if (depth >= 0) {
+                    return new QueueFileEntry(clean.substring(separator + 1).trim(), depth);
+                }
+            } catch (NumberFormatException ignored) {
+                // Legacy queue entries contain only the URL.
+            }
+        }
+        return new QueueFileEntry(clean, maxCrawlDepth);
     }
 
     /**
@@ -632,11 +699,11 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
             }
             try (BufferedWriter bw = new BufferedWriter(new FileWriter(queueFile, StandardCharsets.UTF_8, false))) {
                 for (String url : queued) {
-                    bw.write("+ " + url);
+                    bw.write("+ " + crawlDepth.getOrDefault(url, maxCrawlDepth) + " " + url);
                     bw.newLine();
                 }
                 for (String url : visited) {
-                    bw.write("S " + url);
+                    bw.write("S " + crawlDepth.getOrDefault(url, maxCrawlDepth) + " " + url);
                     bw.newLine();
                 }
                 bw.flush();

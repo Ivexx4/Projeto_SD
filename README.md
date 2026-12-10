@@ -22,6 +22,7 @@ O **Googol** é um motor de pesquisa totalmente distribuído, tolerante a faltas
 3. **Downloaders** (`pt.uc.sd.googol.downloader`):
    - Rastejadores concorrentes (*multi-threaded*) baseados em **jsoup** para extração de conteúdo e descoberta recursiva de hiperligações.
    - Utilizam um **Filtro de Bloom (Extra 2)** altamente eficiente para evitar visitas redundantes a URLs já processados.
+   - A profundidade máxima é configurável pela Gateway em `crawler.max.depth` (por omissão, `2`; URL inicial = nível `0`). O limite reduz a exploração, mas páginas com muitos links ainda podem gerar uma fila grande.
 
 4. **Storage Barrels – Persistência (Obrigatório M1)**:
    - Os Barrels guardam o seu estado (índice invertido, metadados, grafos de ligações) num ficheiro `data/barrel_<id>.dat` ao arrancar, periodicamente e no encerramento.
@@ -186,6 +187,7 @@ O comportamento do sistema é totalmente configurável através de `googol.prope
 | `queue.file` | `urls_queue.dat` | Ficheiro de persistência da fila de URLs |
 | `queue.compact.threshold` | `200` | Limiar para compactação do log da fila |
 | `queue.inflight.timeout.ms` | `120000` | Timeout para reenvio de URLs em processamento |
+| `crawler.max.depth` | `2` | Profundidade máxima da exploração recursiva; `0` indexa apenas os URLs submetidos |
 | `barrel.registration.token` | vazio | Token de segurança para registo remoto de Barrels |
 | `barrel.replicas` | `1,2` | IDs das réplicas ativas esperadas |
 | `downloader.threads` | `4` | Número de threads do downloader por omissão |
@@ -214,13 +216,11 @@ Endpoints JSON:
 | `GET` | `/api/stats` | Obter estatísticas |
 | `WebSocket` | `/ws/stats` e `/ws/integrations/stats` | Publicar estatísticas em tempo real nas páginas |
 | `POST` | `/api/ai/summary` | Resumir a página atual de resultados |
-| `POST` | `/api/github/index` | Pesquisar ficheiros no GitHub e enviá-los para indexação |
-| `POST` | `/api/github/search-and-index` | Pesquisar código via OAuth e enviar os ficheiros encontrados para indexação |
+| `POST` | `/api/github/index` | Pesquisar ficheiros no GitHub com `GITHUB_TOKEN` (fluxo legado) |
+| `POST` | `/api/github/search-and-index` | Pesquisar código autenticado via OAuth e enviar os ficheiros encontrados para indexação |
 | `GET` | `/integrations` | Abrir a página de integrações e estatísticas |
 
-O resumo manual usa a OpenAI Responses API (`POST /api/ai/summary`). Configure `OPENAI_API_KEY` no ambiente do servidor; a chave nunca é enviada ao browser nem deve ser guardada no repositório. `OPENAI_MODEL` e `OPENAI_BASE_URL` podem substituir os valores por omissão.
-
-A página `/search` também apresenta uma análise contextualizada automática com a API REST do Gemini. Configure `GEMINI_API_KEY` no ambiente do servidor. A integração usa `java.net.http.HttpClient` e Jackson, sem SDK Gemini; `GEMINI_API_ENDPOINT` pode substituir o endpoint por omissão. Sem chave ou em caso de falha/timeout, a página apresenta uma mensagem amigável.
+O resumo manual usa o formato OpenAI-compatible Chat Completions (`POST /api/ai/summary`). Configure `AI_API_KEY`, `AI_MODEL` e `AI_API_BASE_URL` no ambiente do servidor. O URL base deve incluir a versão da API, normalmente `/v1`; por omissão usa `https://api.openai.com/v1`. Para trocar de fornecedor compatível, altera estes valores, sem mudanças no código. A chave nunca é enviada ao browser nem deve ser guardada no repositório. `OPENAI_API_KEY`, `OPENAI_MODEL` e `OPENAI_BASE_URL` também são aceites como alternativas.
 
 ### Configurar GitHub OAuth no Windows
 
@@ -266,8 +266,8 @@ foreach ($line in Get-Content -LiteralPath .env) {
 .\mvnw.cmd spring-boot:run
 ```
 
-Preenche `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` e, se necessário,
-`GEMINI_API_KEY` no `.env`. Guarda o ficheiro e não o partilhes nem o commits.
+Preenche `GITHUB_CLIENT_ID` e `GITHUB_CLIENT_SECRET` no `.env`. Guarda o ficheiro
+e não o partilhes nem o commits.
 Este bloco carrega as variáveis no PowerShell atual para que o processo Maven as
 herde; não altera variáveis persistentes do Windows. Se a Web já estiver a correr,
 pára-a com `Ctrl+C` antes de a iniciar novamente.
@@ -282,6 +282,7 @@ Abre `http://localhost:8080/integrations`, seleciona **Ligar conta GitHub
 (OAuth 2.0)** e autoriza a aplicação. Depois da redireção para a página de integrações,
 submete os termos de pesquisa para procurar código e enviá-lo à fila da Gateway.
 Para a indexação terminar, a Gateway, os Barrels e o Downloader também têm de estar ativos.
+Na página inicial, usa **Abrir integrações GitHub** para aceder a este fluxo OAuth.
 
 Na demonstração em duas máquinas, define estas variáveis no computador onde corre a Web
 (Máquina 2). Se o browser também estiver nessa máquina, mantém o callback em `localhost`.
@@ -295,12 +296,16 @@ Não confundas esse token com o Client Secret da OAuth App.
 O indexador remove palavras vazias em português, inglês, espanhol e francês antes de guardar
 os termos no índice e antes de executar uma pesquisa.
 
+A Gateway aplica `crawler.max.depth` às ligações descobertas pelos Downloaders. A profundidade
+é persistida com a fila, incluindo entradas restauradas após um reinício. O limite não restringe
+o domínio e não limita a quantidade de links encontrada dentro dos níveis permitidos.
+
 ## 7. Testes Automatizados
 
-Execute a compilação e a bateria completa (**103 testes**, na configuração atual) com:
+Execute a compilação e a bateria completa com:
 
 ```powershell
 .\mvnw.cmd clean verify
 ```
 
-Os testes cobrem o backend RMI, os fluxos MVC/Thymeleaf, os endpoints REST, a publicação de estatísticas por WebSocket e integrações OpenAI/Gemini através de servidores HTTP simulados. Os testes de IA não precisam de chaves reais nem fazem pedidos pagos.
+Os testes cobrem o backend RMI, os fluxos MVC/Thymeleaf, os endpoints REST, a publicação de estatísticas por WebSocket e a integração OpenAI através de servidores HTTP simulados. Os testes de IA não precisam de chaves reais nem fazem pedidos pagos.

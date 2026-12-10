@@ -25,33 +25,36 @@ import static org.springframework.http.HttpMethod.POST;
 class OpenAiSummaryServiceTest {
 
     @Test
-    void resumeResultadosUsandoResponsesApiEExtraiTextoDeTodosOsItens() {
+    void resumeResultadosUsandoChatCompletionsComBaseUrlDeOutroFornecedor() {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         OpenAiSummaryService service = new OpenAiSummaryService(
-                builder, "https://api.openai.test", "test-secret", "test-model");
+                builder, "https://provider.test/openai/v1/", "test-secret", "test-model");
 
-        server.expect(requestTo("https://api.openai.test/v1/responses"))
+        server.expect(requestTo("https://provider.test/openai/v1/chat/completions"))
                 .andExpect(method(POST))
                 .andExpect(header("Authorization", "Bearer test-secret"))
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.model").value("test-model"))
-                .andExpect(jsonPath("$.input").value(org.hamcrest.Matchers.containsString("conteúdo de teste")))
+                .andExpect(jsonPath("$.messages[0].role").value("system"))
+                .andExpect(jsonPath("$.messages[0].content")
+                        .value(org.hamcrest.Matchers.containsString("síntese específica")))
+                .andExpect(jsonPath("$.messages[1].role").value("user"))
+                .andExpect(jsonPath("$.messages[1].content")
+                        .value(org.hamcrest.Matchers.containsString("Tema da pesquisa: teste")))
+                .andExpect(jsonPath("$.messages[1].content")
+                        .value(org.hamcrest.Matchers.containsString("conteúdo de teste")))
                 .andRespond(withSuccess("""
                         {
-                          "output": [
-                            {"type":"reasoning","summary":[]},
-                            {"type":"message","content":[
-                              {"type":"output_text","text":"Primeira parte."},
-                              {"type":"output_text","text":"Segunda parte."}
-                            ]}
+                          "choices": [
+                            {"message":{"role":"assistant","content":"Resumo do fornecedor."}}
                           ]
                         }
                         """, MediaType.APPLICATION_JSON));
 
         String summary = service.summarize("teste", pageWithResults());
 
-        assertEquals("Primeira parte.\nSegunda parte.", summary);
+        assertEquals("Resumo do fornecedor.", summary);
         server.verify();
     }
 
@@ -79,14 +82,14 @@ class OpenAiSummaryServiceTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         OpenAiSummaryService service = new OpenAiSummaryService(
                 builder, "https://api.openai.test", "test-secret", "test-model");
-        server.expect(requestTo("https://api.openai.test/v1/responses"))
+        server.expect(requestTo("https://api.openai.test/v1/chat/completions"))
                 .andRespond(withServerError());
 
         OpenAiServiceException error = assertThrows(
                 OpenAiServiceException.class,
                 () -> service.summarize("teste", pageWithResults()));
 
-        assertEquals("A OpenAI respondeu com HTTP 500.", error.getMessage());
+        assertEquals("A API de IA respondeu com HTTP 500.", error.getMessage());
         server.verify();
     }
 

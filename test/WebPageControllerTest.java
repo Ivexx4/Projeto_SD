@@ -9,9 +9,9 @@ import pt.uc.sd.googol.client.SearchPage;
 import pt.uc.sd.googol.web.gateway.GatewayClient;
 import pt.uc.sd.googol.web.WebApplication;
 import pt.uc.sd.googol.web.mvc.WebPageController;
-import pt.uc.sd.googol.web.gemini.GeminiSummaryService;
 import pt.uc.sd.googol.web.websocket.StatsWebSocketHandler;
 import pt.uc.sd.googol.web.openai.GitHubIndexService;
+import pt.uc.sd.googol.web.openai.GitHubIndexException;
 
 import java.util.List;
 
@@ -42,9 +42,6 @@ class WebPageControllerTest {
     @MockitoBean
     private GitHubIndexService githubIndexService;
 
-    @MockitoBean
-    private GeminiSummaryService geminiSummaryService;
-
     @Test
     void homeRenderizaFormularioWeb() throws Exception {
         when(gateway.isConnected()).thenReturn(true);
@@ -52,7 +49,10 @@ class WebPageControllerTest {
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Googol")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Pesquisar páginas")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Pesquisar páginas")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Abrir integrações GitHub")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("action=\"/github/index\""))));
     }
 
     @Test
@@ -69,19 +69,14 @@ class WebPageControllerTest {
                 0,
                 10,
                 1));
-        when(geminiSummaryService.generateContextualAnalysis(
-                eq("java"), org.mockito.ArgumentMatchers.anyList()))
-                .thenReturn("Análise contextualizada.");
-
         mockMvc.perform(get("/search").param("query", "java"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Java")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Citação de teste")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("https://example.test")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Análise contextualizada.")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Resumo com IA")));
 
         verify(gateway).search(eq("java"), anyInt());
-        verify(geminiSummaryService).generateContextualAnalysis(eq("java"), org.mockito.ArgumentMatchers.anyList());
     }
 
     @Test
@@ -124,5 +119,17 @@ class WebPageControllerTest {
                         "1 ficheiro(s) enviado(s) para a fila de indexação."));
 
         verify(githubIndexService).indexMatchingFiles("java", "example/project");
+    }
+
+    @Test
+    void apresentaErroDeConfiguracaoGitHubEmVezDeWhitelabel() throws Exception {
+        when(githubIndexService.indexMatchingFiles("java", null))
+                .thenThrow(new GitHubIndexException(
+                        "Configure a variável de ambiente GITHUB_TOKEN no servidor.", null));
+
+        mockMvc.perform(post("/github/index").param("query", "java"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "Configure a variável de ambiente GITHUB_TOKEN no servidor.")));
     }
 }

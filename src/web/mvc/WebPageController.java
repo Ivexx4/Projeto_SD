@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pt.uc.sd.googol.client.SearchPage;
 import pt.uc.sd.googol.web.gateway.GatewayClient;
-import pt.uc.sd.googol.web.gemini.GeminiSummaryService;
 import pt.uc.sd.googol.web.websocket.StatsWebSocketHandler;
 import pt.uc.sd.googol.web.openai.GitHubIndexService;
 
@@ -19,17 +18,14 @@ public class WebPageController {
     private final GatewayClient gateway;
     private final StatsWebSocketHandler statsWebSocketHandler;
     private final GitHubIndexService githubIndexService;
-    private final GeminiSummaryService geminiSummaryService;
 
     public WebPageController(
             GatewayClient gateway,
             StatsWebSocketHandler statsWebSocketHandler,
-            GitHubIndexService githubIndexService,
-            GeminiSummaryService geminiSummaryService) {
+            GitHubIndexService githubIndexService) {
         this.gateway = gateway;
         this.statsWebSocketHandler = statsWebSocketHandler;
         this.githubIndexService = githubIndexService;
-        this.geminiSummaryService = geminiSummaryService;
     }
 
     @GetMapping("/")
@@ -63,9 +59,6 @@ public class WebPageController {
         SearchPage results = gateway.search(query.trim(), page);
         model.addAttribute("query", query.trim());
         model.addAttribute("results", results);
-        model.addAttribute(
-                "analysis",
-                geminiSummaryService.generateContextualAnalysis(query.trim(), results.getResults()));
         return "search";
     }
 

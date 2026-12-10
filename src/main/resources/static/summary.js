@@ -10,7 +10,7 @@
         button.disabled = true;
         status.hidden = false;
         status.className = "notice";
-        status.textContent = "A pedir resumo à OpenAI…";
+        status.textContent = "A pedir resumo à IA…";
         output.hidden = true;
 
         try {

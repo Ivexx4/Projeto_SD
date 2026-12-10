@@ -134,7 +134,7 @@ public class GithubApiClient {
             }
             String name = item.path("name").asString("");
             String repository = item.path("repository").path("full_name").asString("");
-            String url = item.path("html_url").asString("");
+            String url = item.path("html_url").asString("").replace(" ", "%20");
             if (name.isBlank() || repository.isBlank() || url.isBlank()) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                         "Um resultado devolvido pelo GitHub não contém os dados necessários.");

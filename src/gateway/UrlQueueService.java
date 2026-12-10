@@ -29,6 +29,15 @@ public interface UrlQueueService extends Remote {
     void enqueueAll(List<String> urls) throws RemoteException;
 
     /**
+     * Adiciona URLs descobertos numa página, calculando a profundidade a partir do URL de origem.
+     *
+     * @param parentUrl URL da página onde os links foram encontrados
+     * @param urls URLs descobertos nessa página
+     * @throws RemoteException se ocorrer um erro na comunicação remota RMI
+     */
+    void enqueueChildren(String parentUrl, List<String> urls) throws RemoteException;
+
+    /**
      * Retira e devolve o próximo URL da fila de exploração.
      *
      * @return Próximo URL a visitar, ou null se a fila estiver vazia

@@ -22,12 +22,6 @@
         <button type="submit">Pesquisar</button>
     </form>
 
-    <section class="panel" aria-labelledby="analysis-heading">
-        <h2 id="analysis-heading">Análise contextualizada com Gemini</h2>
-        <p class="summary-output" th:text="${analysis}">A análise dos resultados aparecerá aqui.</p>
-        <p class="muted">Análise automática baseada nos títulos e citações dos resultados desta página.</p>
-    </section>
-
     <section class="panel">
         <div class="section-heading">
             <h2 th:text="${results.totalResults} + ' resultado(s) para “' + ${query} + '”'">Resultados</h2>
@@ -54,8 +48,8 @@
     </section>
 
     <section class="panel" th:if="${!#lists.isEmpty(results.results)}">
-        <h2>Resumo com OpenAI</h2>
-        <p class="muted">Os títulos e excertos desta página serão enviados à API OpenAI para gerar o resumo.</p>
+        <h2>Resumo com IA</h2>
+        <p class="muted">Os títulos e excertos desta página serão enviados ao fornecedor configurado para gerar o resumo.</p>
         <button id="summary-button" type="button"
                 th:attr="data-query=${query},data-page=${results.page}">Resumir estes resultados</button>
         <p id="summary-status" class="notice" role="status" hidden></p>

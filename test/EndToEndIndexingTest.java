@@ -124,6 +124,11 @@ class EndToEndIndexingTest extends GatewayTestSupport {
         SearchPage comum = gateway.search(COMMON, 0);
         assertEquals(3, comum.getTotalResults(), "As três páginas contêm o termo comum");
         assertEquals(3, comum.getResults().size(), "Cabe numa única página de 10 resultados");
+        assertTrue(comum.getResults().stream().noneMatch(
+                        result -> result.getCitation().toLowerCase().contains("pokemon")),
+                "O excerto não deve incluir texto de navegação");
+        assertEquals(0, gateway.search("pokemon data science", 0).getTotalResults(),
+                "Termos presentes apenas no cabeçalho de navegação não devem ser indexados");
 
         SearchPage combinada = gateway.search(COMMON + " " + ALFA, 0);
         assertEquals(1, combinada.getTotalResults(), "A conjunção dos dois termos identifica apenas /a");
@@ -179,12 +184,14 @@ class EndToEndIndexingTest extends GatewayTestSupport {
 
     private static String page(String title, String text, String... links) {
         StringBuilder html = new StringBuilder("<!doctype html><html><head><meta charset=\"utf-8\">")
-                .append("<title>").append(title).append("</title></head><body><p>")
+                .append("<title>").append(title).append("</title></head><body>")
+                .append("<header><nav>pokemon data science</nav></header>")
+                .append("<main><h1>").append(title).append("</h1><p>")
                 .append(text).append("</p>");
         for (String link : links) {
             html.append("<a href=\"").append(link).append("\">").append(link).append("</a> ");
         }
-        return html.append("</body></html>").toString();
+        return html.append("</main></body></html>").toString();
     }
 }
 

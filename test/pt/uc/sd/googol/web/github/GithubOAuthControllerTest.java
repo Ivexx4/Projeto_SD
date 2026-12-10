@@ -1,9 +1,11 @@
 package pt.uc.sd.googol.web.github;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
@@ -68,5 +70,18 @@ class GithubOAuthControllerTest {
         assertEquals("redirect:/integrations", view);
         assertEquals("access-token", GithubOAuthController.accessToken(session));
         assertNotEquals(originalSessionId, session.getId());
+    }
+
+    @Test
+    void oauthFailureDisplaysReasonAndPreservesHttpStatus() {
+        GithubOAuthController controller = new GithubOAuthController(mock(GithubApiClient.class));
+        ResponseStatusException exception =
+                new ResponseStatusException(HttpStatus.BAD_GATEWAY, "O pedido ao GitHub falhou (HTTP 400).");
+
+        ModelAndView errorPage = controller.oauthFailure(exception);
+
+        assertEquals("unavailable", errorPage.getViewName());
+        assertEquals(HttpStatus.BAD_GATEWAY, errorPage.getStatus());
+        assertEquals("O pedido ao GitHub falhou (HTTP 400).", errorPage.getModel().get("message"));
     }
 }
