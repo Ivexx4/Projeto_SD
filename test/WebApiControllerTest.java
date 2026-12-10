@@ -11,6 +11,7 @@ import pt.uc.sd.googol.gateway.SystemStats;
 import pt.uc.sd.googol.web.api.WebApiController;
 import pt.uc.sd.googol.web.gateway.GatewayClient;
 import pt.uc.sd.googol.web.openai.OpenAiSummaryService;
+import pt.uc.sd.googol.web.openai.GitHubIndexService;
 import pt.uc.sd.googol.web.WebApplication;
 
 import java.rmi.RemoteException;
@@ -37,6 +38,9 @@ class WebApiControllerTest {
 
     @MockitoBean
     private OpenAiSummaryService openAiSummaryService;
+
+    @MockitoBean
+    private GitHubIndexService githubIndexService;
 
     @Test
     void pesquisaDevolvePaginaDeResultados() throws Exception {
@@ -95,6 +99,28 @@ class WebApiControllerTest {
                 .andExpect(jsonPath("$.summary").value("Resumo de teste."));
 
         verify(openAiSummaryService).summarize(eq("java"), any());
+    }
+
+    @Test
+    void indexaFicheirosEncontradosNoGitHub() throws Exception {
+        when(githubIndexService.indexMatchingFiles("java spring", null))
+                .thenReturn(new GitHubIndexService.GitHubSearchResult(
+                        "java spring",
+                        1,
+                        List.of("https://github.com/example/project/blob/main/App.java")));
+
+        mockMvc.perform(post("/api/github/index")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"query":"java spring","repository":null}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.query").value("java spring"))
+                .andExpect(jsonPath("$.totalMatches").value(1))
+                .andExpect(jsonPath("$.indexedUrls[0]").value(
+                        "https://github.com/example/project/blob/main/App.java"));
+
+        verify(githubIndexService).indexMatchingFiles("java spring", null);
     }
 
     private static SearchPage pageWithResults() {

@@ -213,12 +213,20 @@ Endpoints JSON:
 | `GET` | `/api/links?url=...` | Consultar ligações recebidas |
 | `GET` | `/api/stats` | Obter estatísticas |
 | `POST` | `/api/ai/summary` | Resumir a página atual de resultados |
+| `POST` | `/api/github/index` | Pesquisar ficheiros no GitHub e enviá-los para indexação |
 
 O resumo usa a OpenAI Responses API. Configure `OPENAI_API_KEY` no ambiente do servidor; a chave nunca é enviada ao browser nem deve ser guardada no repositório. `OPENAI_MODEL` e `OPENAI_BASE_URL` podem substituir os valores por omissão. O acesso standard à API OpenAI usa Bearer API key, não OAuth 2.0; qualquer integração OAuth 2.0 adicional deve ser documentada separadamente.
 
+Para pesquisar e indexar ficheiros de código no GitHub, configure `GITHUB_TOKEN`. O endpoint
+`POST /api/github/index` aceita `{"query":"termos","repository":"owner/repository"}`; o campo
+`repository` é opcional.
+
+O indexador remove palavras vazias em português, inglês, espanhol e francês antes de guardar
+os termos no índice e antes de executar uma pesquisa.
+
 ## 7. Testes Automatizados
 
-Execute a compilação e a bateria completa (**85 testes em 23 classes**, na configuração atual) com:
+Execute a compilação e a bateria completa (**90 testes**, na configuração atual) com:
 
 ```powershell
 .\mvnw.cmd clean verify

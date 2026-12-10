@@ -10,6 +10,7 @@ import pt.uc.sd.googol.web.gateway.GatewayClient;
 import pt.uc.sd.googol.web.WebApplication;
 import pt.uc.sd.googol.web.mvc.WebPageController;
 import pt.uc.sd.googol.web.websocket.StatsWebSocketHandler;
+import pt.uc.sd.googol.web.openai.GitHubIndexService;
 
 import java.util.List;
 
@@ -36,6 +37,9 @@ class WebPageControllerTest {
 
     @MockitoBean
     private StatsWebSocketHandler statsWebSocketHandler;
+
+    @MockitoBean
+    private GitHubIndexService githubIndexService;
 
     @Test
     void homeRenderizaFormularioWeb() throws Exception {
@@ -91,5 +95,25 @@ class WebPageControllerTest {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("https://source.test/page")));
 
         verify(gateway).getIncomingLinks(anyString());
+    }
+
+    @Test
+    void enviaFicheirosDoGitHubParaFilaAtravesDaPaginaWeb() throws Exception {
+        when(githubIndexService.indexMatchingFiles("java", "example/project"))
+                .thenReturn(new GitHubIndexService.GitHubSearchResult(
+                        "java",
+                        1,
+                        List.of("https://raw.githubusercontent.com/example/project/main/App.java")));
+
+        mockMvc.perform(post("/github/index")
+                        .param("query", "java")
+                        .param("repository", "example/project"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"))
+                .andExpect(flash().attribute(
+                        "message",
+                        "1 ficheiro(s) enviado(s) para a fila de indexação."));
+
+        verify(githubIndexService).indexMatchingFiles("java", "example/project");
     }
 }

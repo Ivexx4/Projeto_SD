@@ -7,11 +7,17 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import pt.uc.sd.googol.web.openai.NoSearchResultsException;
 import pt.uc.sd.googol.web.openai.OpenAiNotConfiguredException;
 import pt.uc.sd.googol.web.openai.OpenAiServiceException;
+import pt.uc.sd.googol.web.openai.GitHubIndexException;
 
 import java.rmi.RemoteException;
 
 @RestControllerAdvice(assignableTypes = WebApiController.class)
 public class WebApiExceptionHandler {
+    @ExceptionHandler(GitHubIndexException.class)
+    public ResponseEntity<ApiError> githubIndexFailed(GitHubIndexException e) {
+        return ResponseEntity.status(e.getCause() == null ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY)
+                .body(new ApiError(e.getMessage()));
+    }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiError> invalidRequest(IllegalArgumentException e) {

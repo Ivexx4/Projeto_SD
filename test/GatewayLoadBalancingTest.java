@@ -102,7 +102,7 @@ class GatewayLoadBalancingTest extends GatewayTestSupport {
         assertEquals(0, gateway.search("depois-da-falha", 0).getTotalResults(),
                 "A falha de um callback não pode propagar-se ao cliente");
         assertTrue(listener.calls.get() >= 2, "O callback chegou a ser invocado");
-        assertTrue(gateway.getStats().getTopQueries().containsKey("depois da falha"),
+        assertTrue(gateway.getStats().getTopQueries().containsKey("depois falha"),
                 "As estatísticas continuam disponíveis e atualizadas");
     }
 

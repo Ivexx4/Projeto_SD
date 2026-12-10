@@ -41,6 +41,20 @@
     </section>
 
     <section class="panel">
+        <h2>Pesquisar e indexar ficheiros no GitHub</h2>
+        <form action="/github/index" method="post" class="inline-form">
+            <label class="sr-only" for="github-query">Termos no GitHub</label>
+            <input id="github-query" name="query" type="search" maxlength="200"
+                   placeholder="Ex.: distributed systems" required>
+            <label class="sr-only" for="github-repository">Repositório opcional</label>
+            <input id="github-repository" name="repository"
+                   placeholder="owner/repository (opcional)">
+            <button type="submit">Pesquisar no GitHub</button>
+        </form>
+        <p class="muted">Os ficheiros encontrados são enviados para a fila RMI do Googol.</p>
+    </section>
+
+    <section class="panel">
         <div class="section-heading">
             <h2>Estatísticas do sistema</h2>
             <span id="stats-connection" class="muted">A ligar ao canal em tempo real…</span>
