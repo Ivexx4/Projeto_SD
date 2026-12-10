@@ -5,6 +5,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.io.OutputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.rmi.RemoteException;
@@ -125,6 +127,8 @@ class DownloaderRetryTest extends GatewayTestSupport {
     @Test
     @DisplayName("Servidor que sempre retorna 404 → sem retries infinitos, página não indexada")
     void servidorSempreRetorna404() throws Exception {
+        ByteArrayOutputStream errorOutput = new ByteArrayOutputStream();
+        PrintStream originalError = System.err;
         http.createContext("/", exchange -> {
             String path = exchange.getRequestURI().getPath();
             requests.computeIfAbsent(path, k -> new AtomicInteger()).incrementAndGet();
@@ -142,22 +146,31 @@ class DownloaderRetryTest extends GatewayTestSupport {
         });
         http.start();
 
-        String url = baseUrl + "/not-found";
-        gateway.indexUrl(url);
+        try (PrintStream capturedError = new PrintStream(errorOutput, true, StandardCharsets.UTF_8)) {
+            System.setErr(capturedError);
+            String url = baseUrl + "/not-found";
+            gateway.indexUrl(url);
 
-        // A fila pode ficar vazia assim que o Downloader retira o URL, antes do pedido HTTP.
-        assertTrue(await(() -> {
+            // A fila pode ficar vazia assim que o Downloader retira o URL, antes do pedido HTTP.
+            assertTrue(await(() -> {
+                AtomicInteger count = requests.get("/not-found");
+                return count != null && count.get() > 0;
+            }, 15_000), "O Downloader deve efetuar o pedido HTTP");
+
+            // Verifica que houve exatamente 1 pedido (sem retries para 404)
             AtomicInteger count = requests.get("/not-found");
-            return count != null && count.get() > 0;
-        }, 15_000), "O Downloader deve efetuar o pedido HTTP");
+            assertTrue(count != null && count.get() == 1,
+                    "Deve ter ocorrido exatamente 1 pedido HTTP (sem retries para 404), mas houve: " + (count != null ? count.get() : 0));
 
-        // Verifica que houve exatamente 1 pedido (sem retries para 404)
-        AtomicInteger count = requests.get("/not-found");
-        assertTrue(count != null && count.get() == 1,
-                "Deve ter ocorrido exatamente 1 pedido HTTP (sem retries para 404), mas houve: " + (count != null ? count.get() : 0));
+            assertTrue(await(() -> errorOutput.toString(StandardCharsets.UTF_8)
+                            .contains("após 1 tentativa(s): HTTP 404"), 15_000),
+                    "O log deve indicar a única tentativa feita para a resposta HTTP 404");
 
-        // Página não deve ser indexada
-        assertEquals(0, barrel.getIndexSize(), "Página com 404 não deve ser indexada");
+            // Página não deve ser indexada
+            assertEquals(0, barrel.getIndexSize(), "Página com 404 não deve ser indexada");
+        } finally {
+            System.setErr(originalError);
+        }
     }
 
     @Test

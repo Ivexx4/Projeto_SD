@@ -132,9 +132,11 @@ public class Downloader implements Runnable {
     private void process(String url) {
         boolean success = false;
         String failureReason = null;
+        int attempts = 0;
 
         try {
             for (int attempt = 0; attempt <= maxRetries; attempt++) {
+                attempts++;
                 try {
                     Document doc = Jsoup.connect(url).timeout(TIMEOUT_MS).userAgent("GoogolBot/1.0").get();
 
@@ -205,7 +207,8 @@ public class Downloader implements Runnable {
             // vez, para não ficar preso no estado in-flight da Gateway e não ser
             // reenfileirado pelo timeout.
             if (!success) {
-                System.err.println("[Downloader] desistiu de " + url + " após " + (maxRetries + 1) + " tentativa(s): " + failureReason);
+                System.err.println("[Downloader] desistiu de " + url + " após " + attempts
+                        + " tentativa(s): " + failureReason);
             }
             ack(url);
         }
