@@ -1,12 +1,14 @@
 package pt.uc.sd.googol.web.github;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.URI;
@@ -32,6 +34,7 @@ public class GithubApiClient {
     private final String tokenUrl;
     private final String apiUrl;
 
+    @Autowired
     public GithubApiClient(
             ObjectMapper objectMapper,
             @Value("${github.client-id:}") String clientId,
@@ -90,13 +93,13 @@ public class GithubApiClient {
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();
             JsonNode response = send(request);
-            String token = response.path("access_token").asText("");
+            String token = response.path("access_token").asString("");
             if (token.isBlank()) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_GATEWAY, "O GitHub não devolveu um token OAuth válido.");
             }
             return token;
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                     "Não foi possível preparar o pedido OAuth para o GitHub.", e);
         }
@@ -129,9 +132,9 @@ public class GithubApiClient {
             if (files.size() == MAX_FILES) {
                 break;
             }
-            String name = item.path("name").asText("");
-            String repository = item.path("repository").path("full_name").asText("");
-            String url = item.path("html_url").asText("");
+            String name = item.path("name").asString("");
+            String repository = item.path("repository").path("full_name").asString("");
+            String url = item.path("html_url").asString("");
             if (name.isBlank() || repository.isBlank() || url.isBlank()) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                         "Um resultado devolvido pelo GitHub não contém os dados necessários.");

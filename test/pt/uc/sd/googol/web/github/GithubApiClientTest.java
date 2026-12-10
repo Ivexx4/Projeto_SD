@@ -1,11 +1,11 @@
 package pt.uc.sd.googol.web.github;
 
 import com.sun.net.httpserver.HttpServer;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -48,7 +48,7 @@ class GithubApiClientTest {
         });
         server.start();
         client = new GithubApiClient(
-                new ObjectMapper(),
+                JsonMapper.builder().build(),
                 HttpClient.newHttpClient(),
                 "client-id",
                 "client-secret",

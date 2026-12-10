@@ -182,25 +182,30 @@ java "-Djava.rmi.server.hostname=172.20.10.2" -cp "target/classes;target/depende
 **Terminal 2 — Servidor Web**
 
 ```powershell
-$env:GOOGOL_GATEWAY_HOST = "172.20.10.3"
-$env:GOOGOL_GATEWAY_PORT = "1099"
-# Opcional: introduzir os tokens sem os escrever no histórico do terminal.
-$secret = Read-Host "GitHub token (Enter para ignorar)" -AsSecureString
-if ($secret.Length -gt 0) {
-    $env:GITHUB_TOKEN = [System.Net.NetworkCredential]::new("", $secret).Password
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+$lineNumber = 0
+foreach ($line in Get-Content -LiteralPath .env) {
+    $lineNumber++
+    $entry = $line.Trim()
+    if ([string]::IsNullOrWhiteSpace($entry) -or $entry.StartsWith("#")) { continue }
+    $separator = $entry.IndexOf("=")
+    if ($separator -lt 1) { throw "Entrada inválida no .env, linha $lineNumber." }
+    $name = $entry.Substring(0, $separator).Trim()
+    $value = $entry.Substring($separator + 1).Trim()
+    [System.Environment]::SetEnvironmentVariable(
+        $name, $value, [System.EnvironmentVariableTarget]::Process)
 }
-# Opcional: configurar/testar OpenAI apenas pelo titular da chave.
-# $secret = Read-Host "OpenAI API key" -AsSecureString
-# if ($secret.Length -gt 0) {
-#     $env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new("", $secret).Password
-# }
 .\mvnw.cmd spring-boot:run
 ```
 
-Abrir `http://localhost:8080` no browser da Máquina 2. As chaves são variáveis
-de ambiente do processo web: não as guardar no Git, em `googol.properties` ou
-em capturas de ecrã. O teste real da integração OpenAI deve ser feito pelo dono
-da chave; os testes automatizados usam um servidor HTTP simulado.
+Antes de arrancar, configurar o `.env` na Máquina 2, incluindo
+`GOOGOL_GATEWAY_HOST=172.20.10.3`, o Client ID/Secret da OAuth App e, se necessário,
+`GEMINI_API_KEY`. Para os passos da OAuth App, consultar a secção “Configurar
+GitHub OAuth no Windows” do README. O `.env` está ignorado pelo Git; não guardar
+credenciais em `googol.properties` ou em capturas de ecrã. O callback
+`localhost` funciona quando o browser e o servidor Web estão na Máquina 2.
+Os testes automatizados usam servidores HTTP simulados, sem chaves reais.
 
 No cliente RMI da Máquina 1, usar as opções de pesquisa e estatísticas para
 confirmar o serviço e os dois Barrels ativos. No browser da Máquina 2, pesquisar

@@ -17,5 +17,6 @@ public class WebSocketConfig implements WebSocketConfigurer {
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(statsWebSocketHandler, "/ws/stats");
+        registry.addHandler(statsWebSocketHandler, "/ws/integrations/stats");
     }
 }

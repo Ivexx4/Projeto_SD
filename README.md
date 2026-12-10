@@ -212,23 +212,92 @@ Endpoints JSON:
 | `POST` | `/api/index` | Submeter `{"url":"https://..."}` para indexação |
 | `GET` | `/api/links?url=...` | Consultar ligações recebidas |
 | `GET` | `/api/stats` | Obter estatísticas |
+| `WebSocket` | `/ws/stats` e `/ws/integrations/stats` | Publicar estatísticas em tempo real nas páginas |
 | `POST` | `/api/ai/summary` | Resumir a página atual de resultados |
 | `POST` | `/api/github/index` | Pesquisar ficheiros no GitHub e enviá-los para indexação |
+| `POST` | `/api/github/search-and-index` | Pesquisar código via OAuth e enviar os ficheiros encontrados para indexação |
+| `GET` | `/integrations` | Abrir a página de integrações e estatísticas |
 
 O resumo manual usa a OpenAI Responses API (`POST /api/ai/summary`). Configure `OPENAI_API_KEY` no ambiente do servidor; a chave nunca é enviada ao browser nem deve ser guardada no repositório. `OPENAI_MODEL` e `OPENAI_BASE_URL` podem substituir os valores por omissão.
 
 A página `/search` também apresenta uma análise contextualizada automática com a API REST do Gemini. Configure `GEMINI_API_KEY` no ambiente do servidor. A integração usa `java.net.http.HttpClient` e Jackson, sem SDK Gemini; `GEMINI_API_ENDPOINT` pode substituir o endpoint por omissão. Sem chave ou em caso de falha/timeout, a página apresenta uma mensagem amigável.
 
-Para pesquisar e indexar ficheiros de código no GitHub, configure `GITHUB_TOKEN`. O endpoint
-`POST /api/github/index` aceita `{"query":"termos","repository":"owner/repository"}`; o campo
-`repository` é opcional.
+### Configurar GitHub OAuth no Windows
+
+O fluxo OAuth da página `/integrations` usa `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`
+e `GITHUB_REDIRECT_URI`. Não uses aqui um Personal Access Token. Para obter as credenciais:
+
+1. Abre [GitHub Developer Settings](https://github.com/settings/developers) e cria uma
+   **OAuth App** (ou abre a que já criaste).
+2. Define **Homepage URL** como `http://localhost:8080`.
+3. Define **Authorization callback URL** exatamente como
+   `http://localhost:8080/oauth/github/callback`.
+4. Copia o **Client ID** e gera um **Client Secret**. Mantém o secret privado.
+
+No Windows, o Spring Boot não carrega `.env` automaticamente. O repositório inclui
+`.env.example` e um `.env` local ignorado pelo Git. Faz a configuração no computador
+que executa o servidor Web:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env
+$lineNumber = 0
+foreach ($line in Get-Content -LiteralPath .env) {
+    $lineNumber++
+    $entry = $line.Trim()
+    if ([string]::IsNullOrWhiteSpace($entry) -or $entry.StartsWith("#")) { continue }
+    $separator = $entry.IndexOf("=")
+    if ($separator -lt 1) { throw "Entrada inválida no .env, linha $lineNumber." }
+    $name = $entry.Substring(0, $separator).Trim()
+    $value = $entry.Substring($separator + 1).Trim()
+    if ($name -notmatch "^[A-Za-z_][A-Za-z0-9_]*$") {
+        throw "Nome de variável inválido no .env, linha $lineNumber."
+    }
+    if ($value.Length -ge 2) {
+        $first = $value.Substring(0, 1)
+        $last = $value.Substring($value.Length - 1, 1)
+        if (($first -eq '"' -and $last -eq '"') -or ($first -eq "'" -and $last -eq "'")) {
+            $value = $value.Substring(1, $value.Length - 2)
+        }
+    }
+    [System.Environment]::SetEnvironmentVariable(
+        $name, $value, [System.EnvironmentVariableTarget]::Process)
+}
+.\mvnw.cmd spring-boot:run
+```
+
+Preenche `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` e, se necessário,
+`GEMINI_API_KEY` no `.env`. Guarda o ficheiro e não o partilhes nem o commits.
+Este bloco carrega as variáveis no PowerShell atual para que o processo Maven as
+herde; não altera variáveis persistentes do Windows. Se a Web já estiver a correr,
+pára-a com `Ctrl+C` antes de a iniciar novamente.
+
+Para a execução local, deixa `GOOGOL_GATEWAY_HOST=localhost`. Na Máquina 2 da
+demonstração distribuída, altera esse valor no `.env` para o IP da Máquina 1.
+Mantém o callback em `localhost` quando o browser e o servidor Web estão ambos
+na Máquina 2. Usa um `.env` local diferente em cada computador; o `.env.example`
+é apenas o modelo sem credenciais.
+
+Abre `http://localhost:8080/integrations`, seleciona **Ligar conta GitHub
+(OAuth 2.0)** e autoriza a aplicação. Depois da redireção para a página de integrações,
+submete os termos de pesquisa para procurar código e enviá-lo à fila da Gateway.
+Para a indexação terminar, a Gateway, os Barrels e o Downloader também têm de estar ativos.
+
+Na demonstração em duas máquinas, define estas variáveis no computador onde corre a Web
+(Máquina 2). Se o browser também estiver nessa máquina, mantém o callback em `localhost`.
+Se o browser abrir a Web a partir de outra máquina, usa no callback um endereço acessível
+por esse browser e regista exatamente o mesmo endereço na OAuth App.
+
+O fluxo antigo `POST /api/github/index` continua disponível com `GITHUB_TOKEN`; aceita
+`{"query":"termos","repository":"owner/repository"}`, sendo `repository` opcional.
+Não confundas esse token com o Client Secret da OAuth App.
 
 O indexador remove palavras vazias em português, inglês, espanhol e francês antes de guardar
 os termos no índice e antes de executar uma pesquisa.
 
 ## 7. Testes Automatizados
 
-Execute a compilação e a bateria completa (**93 testes**, na configuração atual) com:
+Execute a compilação e a bateria completa (**102 testes**, na configuração atual) com:
 
 ```powershell
 .\mvnw.cmd clean verify

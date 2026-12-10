@@ -48,3 +48,8 @@ report/*.toc
 data/
 urls_queue.dat
 *.dat
+
+# Local environment variables (share only .env.example)
+.env
+.env.*
+!.env.example

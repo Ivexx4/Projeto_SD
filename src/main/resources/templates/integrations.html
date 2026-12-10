@@ -30,7 +30,7 @@
     const connection = document.getElementById("connection");
     const stats = document.getElementById("stats");
     const socketProtocol = location.protocol === "https:" ? "wss:" : "ws:";
-    const socket = new WebSocket(`${socketProtocol}//${location.host}/ws/stats`);
+    const socket = new WebSocket(`${socketProtocol}//${location.host}/ws/integrations/stats`);
     socket.addEventListener("open", () => connection.textContent = "Ligado; atualiza apenas quando as estatísticas mudam.");
     socket.addEventListener("message", event => stats.textContent = JSON.stringify(JSON.parse(event.data), null, 2));
     socket.addEventListener("close", () => connection.textContent = "Ligação WebSocket terminada.");
