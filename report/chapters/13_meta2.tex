@@ -1,0 +1,56 @@
+\chapter{Extensão Web -- Meta 2}
+\label{cap:meta2}
+
+A Meta~2 acrescenta uma camada Web ao motor distribuído. A aplicação Spring Boot
+serve páginas Thymeleaf e recursos estáticos, enquanto o adaptador
+\texttt{RmiGatewayClient} encaminha operações para a Gateway existente por RMI.
+Assim, a interface Web não acede diretamente aos Barrels nem replica a lógica
+de pesquisa.
+
+\section{Interface e API REST}
+
+A interface permite submeter URLs para indexação, pesquisar com paginação,
+consultar ligações recebidas e observar as estatísticas do sistema. Os
+controladores REST expõem as operações correspondentes:
+
+\begin{itemize}
+    \item \texttt{GET /api/search}: pesquisa paginada;
+    \item \texttt{POST /api/index}: submete um URL à fila da Gateway;
+    \item \texttt{GET /api/links}: consulta as páginas que apontam para um URL;
+    \item \texttt{GET /api/stats}: devolve um instantâneo das estatísticas;
+    \item \texttt{POST /api/ai/summary}: resume os resultados da página atual
+    através da OpenAI Responses API;
+    \item \texttt{POST /api/github/index}: pesquisa ficheiros de código no
+    GitHub e submete os URLs encontrados à fila de indexação.
+\end{itemize}
+
+As chaves de serviços externos são lidas de variáveis de ambiente no servidor
+(\texttt{OPENAI\_API\_KEY} e \texttt{GITHUB\_TOKEN}); não são incluídas no
+repositório nem enviadas pelo browser. Os testes automatizados substituem as
+APIs externas por servidores HTTP simulados, não exigindo chaves nem chamadas
+pagas.
+
+\section{Atualizações em tempo real}
+
+A Gateway notifica o cliente Web por callback RMI quando as estatísticas
+mudam. O \texttt{StatsWebSocketHandler} publica esses instantâneos no endpoint
+\texttt{/ws/stats}. O browser apresenta o top~10 de pesquisas, os Barrels
+ativos e o tamanho dos respetivos índices, além dos tempos médios de resposta.
+
+\section{Indexação e pesquisa}
+
+O Downloader remove palavras vazias em português, inglês, espanhol e francês
+antes de enviar os termos ao índice. A Gateway aplica a mesma lista às
+pesquisas para preservar a correspondência entre indexação e consulta.
+O endpoint GitHub usa a pesquisa de código da API GitHub; os URLs aceites são
+colocados na fila distribuída e processados pelos Downloaders existentes.
+
+\section{Validação}
+
+A bateria automatizada inclui testes MVC, REST, WebSocket, integração simulada
+com OpenAI, Gemini e GitHub, bem como testes do núcleo RMI. Na execução local registada
+em 10/12/2026, os 93 testes passaram. A chamada real às APIs externas e a
+demonstração entre duas máquinas são verificações manuais separadas; não são
+inferidas a partir dos testes com mocks. A interface tem layout responsivo,
+mas não foi validada num dispositivo móvel físico. HTTPS não faz parte da
+implementação atual.

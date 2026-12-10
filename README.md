@@ -33,7 +33,7 @@ O **Googol** é um motor de pesquisa totalmente distribuído, tolerante a faltas
 5. **Cliente RMI** (`pt.uc.sd.googol.client`):
    - Interface de consola interativa para pesquisas paginadas (10 em 10), indexação de novos URLs, consulta de ligações e visualização de estatísticas do sistema.
 
-A documentação detalhada da arquitetura e especificações encontra-se em `report/main.tex` (compilado em `main.pdf`).
+A documentação da arquitetura e especificações encontra-se em `report/main.tex`. Sempre que o relatório for alterado, regenerar `report/main.pdf` com o Makefile em `report/`; o PDF existente pode não refletir as alterações mais recentes.
 
 ---
 
@@ -106,7 +106,7 @@ O `BarrelServer` agora suporta registo remoto via Gateway quando o RMI Registry 
 Certifique-se de que o ficheiro `googol.properties` contém o token de registo e as réplicas autorizadas:
 
 ```properties
-barrel.registration.token=123
+barrel.registration.token=<segredo aleatório partilhado apenas pelas máquinas autorizadas>
 barrel.replicas=1,2,3
 ```
 
@@ -215,7 +215,9 @@ Endpoints JSON:
 | `POST` | `/api/ai/summary` | Resumir a página atual de resultados |
 | `POST` | `/api/github/index` | Pesquisar ficheiros no GitHub e enviá-los para indexação |
 
-O resumo usa a OpenAI Responses API. Configure `OPENAI_API_KEY` no ambiente do servidor; a chave nunca é enviada ao browser nem deve ser guardada no repositório. `OPENAI_MODEL` e `OPENAI_BASE_URL` podem substituir os valores por omissão. O acesso standard à API OpenAI usa Bearer API key, não OAuth 2.0; qualquer integração OAuth 2.0 adicional deve ser documentada separadamente.
+O resumo manual usa a OpenAI Responses API (`POST /api/ai/summary`). Configure `OPENAI_API_KEY` no ambiente do servidor; a chave nunca é enviada ao browser nem deve ser guardada no repositório. `OPENAI_MODEL` e `OPENAI_BASE_URL` podem substituir os valores por omissão.
+
+A página `/search` também apresenta uma análise contextualizada automática com a API REST do Gemini. Configure `GEMINI_API_KEY` no ambiente do servidor. A integração usa `java.net.http.HttpClient` e Jackson, sem SDK Gemini; `GEMINI_API_ENDPOINT` pode substituir o endpoint por omissão. Sem chave ou em caso de falha/timeout, a página apresenta uma mensagem amigável.
 
 Para pesquisar e indexar ficheiros de código no GitHub, configure `GITHUB_TOKEN`. O endpoint
 `POST /api/github/index` aceita `{"query":"termos","repository":"owner/repository"}`; o campo
@@ -226,10 +228,10 @@ os termos no índice e antes de executar uma pesquisa.
 
 ## 7. Testes Automatizados
 
-Execute a compilação e a bateria completa (**90 testes**, na configuração atual) com:
+Execute a compilação e a bateria completa (**93 testes**, na configuração atual) com:
 
 ```powershell
 .\mvnw.cmd clean verify
 ```
 
-Os testes cobrem o backend RMI, os fluxos MVC/Thymeleaf, os endpoints REST, a publicação de estatísticas por WebSocket e a integração OpenAI através de um servidor HTTP simulado. Os testes OpenAI não precisam de uma chave real nem fazem pedidos pagos.
+Os testes cobrem o backend RMI, os fluxos MVC/Thymeleaf, os endpoints REST, a publicação de estatísticas por WebSocket e integrações OpenAI/Gemini através de servidores HTTP simulados. Os testes de IA não precisam de chaves reais nem fazem pedidos pagos.

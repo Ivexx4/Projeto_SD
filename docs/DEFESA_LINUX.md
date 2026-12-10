@@ -113,9 +113,8 @@ controlado e parar os Downloaders com `Ctrl+C` quando a demonstração terminar.
 Substituir os endereços de exemplo abaixo pelos IPs reais da rede. Os exemplos
 assumem:
 
-- Máquina 1: Gateway, Barrels 1 e 3 e Downloader 1, IP `172.20.10.3`.
-- Máquina 2: Barrel 2, Downloader 2 e cliente, IP `172.20.10.2`.
-- Um Downloader em cada máquina.
+- Máquina 1: Gateway, Barrel 1, Downloader e cliente RMI, IP `172.20.10.3`.
+- Máquina 2: Barrel 2, servidor Web e browser, IP `172.20.10.2`.
 
 Copiar o projeto para ambas as máquinas e executar `./mvnw clean package` em
 cada uma antes da demonstração.
@@ -135,13 +134,13 @@ timeout 3 bash -c '</dev/tcp/172.20.10.3/1099' \
   || echo 'Não foi possível ligar ao porto 1099'
 ```
 
-A firewall tem de permitir a comunicação RMI entre as máquinas. Além do porto
-`1099`, o RMI pode usar portos dinâmicos.
+A firewall tem de permitir tráfego TCP bidirecional para RMI. Além do porto
+`1099`, os objetos exportados podem usar portos dinâmicos.
 
 Antes de arrancar, confirmar em ambos os `googol.properties`:
 
 ```properties
-barrel.replicas=1,2,3
+barrel.replicas=1,2
 barrel.registration.token=<o mesmo segredo aleatório não vazio nas duas máquinas>
 ```
 
@@ -168,19 +167,19 @@ java -Djava.rmi.server.hostname=172.20.10.3 \
   -cp 'target/classes:target/dependency/*' pt.uc.sd.googol.barrel.BarrelServer 1 1099
 ```
 
-**Terminal 3 — Barrel 3**
-
-```bash
-java -Djava.rmi.server.hostname=172.20.10.3 \
-  -cp 'target/classes:target/dependency/*' pt.uc.sd.googol.barrel.BarrelServer 3 1099
-```
-
-**Terminal 4 — Downloader 1**
+**Terminal 3 — Downloader**
 
 ```bash
 # Uso: DownloaderMain [host] [porto] [nThreads] [idsRéplicas] [idInicial]
 java -cp 'target/classes:target/dependency/*' \
-  pt.uc.sd.googol.downloader.DownloaderMain 172.20.10.3 1099 1 1,2,3 1
+  pt.uc.sd.googol.downloader.DownloaderMain 172.20.10.3 1099 1 1,2 1
+```
+
+**Terminal 4 — Cliente RMI**
+
+```bash
+java -cp 'target/classes:target/dependency/*' \
+  pt.uc.sd.googol.client.GoogolClient 172.20.10.3 1099
 ```
 
 ### Máquina 2 — IP `172.20.10.2`
@@ -196,30 +195,19 @@ java -Djava.rmi.server.hostname=172.20.10.2 \
   pt.uc.sd.googol.barrel.BarrelServer 2 1099 172.20.10.3
 ```
 
-**Terminal 2 — Downloader 2**
+**Terminal 2 — servidor Web**
 
 ```bash
-# Uso: DownloaderMain [host] [porto] [nThreads] [idsRéplicas] [idInicial]
-java -cp 'target/classes:target/dependency/*' \
-  pt.uc.sd.googol.downloader.DownloaderMain 172.20.10.3 1099 1 1,2,3 2
+export GOOGOL_GATEWAY_HOST=172.20.10.3
+export GOOGOL_GATEWAY_PORT=1099
+./mvnw spring-boot:run
 ```
 
-**Terminal 3 — cliente**
-
-```bash
-# Uso: GoogolClient [host] [porto]
-java -cp 'target/classes:target/dependency/*' \
-  pt.uc.sd.googol.client.GoogolClient 172.20.10.3 1099
-```
-
-No cliente, usar as opções `1` e `4` para confirmar que a pesquisa funciona e
-que as estatísticas mostram os três Barrels. Os Downloaders aparecem como
-`Downloader 1` e `Downloader 2` nos respetivos terminais; o último argumento
-define o ID inicial de cada processo.
-Os Downloaders descobrem automaticamente novos `Barrel_*` no Registry;
-não é necessário reiniciá-los quando um Barrel é registado. Páginas antigas são
-recuperadas pelo snapshot inicial do Barrel novo; páginas seguintes são enviadas
-automaticamente pelos Downloaders em execução.
+Abrir `http://localhost:8080` no browser da máquina 2. No cliente RMI da
+máquina 1, confirmar pesquisa e estatísticas com os dois Barrels. Os
+Downloaders descobrem automaticamente novos `Barrel_*` no Registry; páginas
+antigas são recuperadas pelo snapshot inicial e as seguintes são enviadas
+automaticamente.
 
 ## 4. Demonstração de sincronização de um Barrel novo
 

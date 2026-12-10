@@ -1,82 +1,117 @@
 \begingroup
 \footnotesize
 \begin{longtable}{@{}r>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}p{1.7cm}c@{}}
-    \caption{Resultados por teste da bateria automatizada (31/10/2026)}
+    \caption{Resultados por teste da bateria automatizada (10/12/2026)}
     \label{tab:testes}\\
     \toprule
-    \textbf{\#} & \textbf{Classe} & \textbf{Método} & \textbf{Ponto} & \textbf{Resultado} \\
+    \textbf{\#} & \textbf{Classe} & \textbf{Teste} & \textbf{Ponto} & \textbf{Resultado} \\
     \midrule
     \endfirsthead
-    \multicolumn{5}{@{}l}{\itshape (continuação)}\\
+    \multicolumn{5}{@{}l}{\itshape (continuacao)}\\
     \toprule
-    \textbf{\#} & \textbf{Classe} & \textbf{Método} & \textbf{Ponto} & \textbf{Resultado} \\
+    \textbf{\#} & \textbf{Classe} & \textbf{Teste} & \textbf{Ponto} & \textbf{Resultado} \\
     \midrule
     \endhead
     \midrule
-    \multicolumn{5}{r@{}}{\itshape (continua na página seguinte)}\\
+    \multicolumn{5}{r@{}}{\itshape (continua na pagina seguinte)}\\
     \endfoot
     \bottomrule
     \endlastfoot
-    1 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{nao\allowbreak{}Sobrescreve\allowbreak{}Indice\allowbreak{}Local} & --- & PASS \\
-    2 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{registry\allowbreak{}Nulo\allowbreak{}Nao\allowbreak{}Falha} & --- & PASS \\
-    3 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{barrel\allowbreak{}Reiniciado\allowbreak{}Recupera\allowbreak{}Estado} & TF3 & PASS \\
-    4 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{novo\allowbreak{}Barrel\allowbreak{}Sincroniza\allowbreak{}Indice\allowbreak{}Com\allowbreak{}Existente} & X4 & PASS \\
-    5 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{gateway\allowbreak{}Pesquisa\allowbreak{}No\allowbreak{}Barrel\allowbreak{}Sincronizado} & --- & PASS \\
-    6 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{sem\allowbreak{}Replica\allowbreak{}De\allowbreak{}Origem\allowbreak{}Nao\allowbreak{}Sincroniza} & --- & PASS \\
-    \addlinespace[2pt]
-    7 & \texttt{Clean\allowbreak{}State\allowbreak{}Test} & \texttt{limpar\allowbreak{}Indice\allowbreak{}EDados\allowbreak{}De\allowbreak{}Teste} & D5 & PASS \\
-    8 & \texttt{Clean\allowbreak{}State\allowbreak{}Test} & \texttt{barrel\allowbreak{}Limpo\allowbreak{}Aceita\allowbreak{}Novos\allowbreak{}Dados} & --- & PASS \\
-    \addlinespace[2pt]
-    9 & \texttt{Config\allowbreak{}Properties\allowbreak{}Test} & \texttt{parametros\allowbreak{}Sao\allowbreak{}Lidos\allowbreak{}Sem\allowbreak{}Recompilar} & --- & PASS \\
-    10 & \texttt{Config\allowbreak{}Properties\allowbreak{}Test} & \texttt{valores\allowbreak{}Sao\allowbreak{}Validos} & --- & PASS \\
-    11 & \texttt{Config\allowbreak{}Properties\allowbreak{}Test} & \texttt{todas\allowbreak{}As\allowbreak{}Chaves\allowbreak{}Documentadas\allowbreak{}Existem} & M3 & PASS \\
-    12 & \texttt{Config\allowbreak{}Properties\allowbreak{}Test} & \texttt{chaves\allowbreak{}Desconhecidas\allowbreak{}Usam\allowbreak{}Valor\allowbreak{}Por\allowbreak{}Omissao} & --- & PASS \\
-    \addlinespace[2pt]
-    13 & \texttt{End\allowbreak{}To\allowbreak{}End\allowbreak{}Indexing\allowbreak{}Test} & \texttt{url\allowbreak{}Do\allowbreak{}Utilizador\allowbreak{}Fica\allowbreak{}Pesquisavel} & RF1 & PASS \\
-    \addlinespace[2pt]
-    14 & \texttt{Gateway\allowbreak{}Failover\allowbreak{}Test} & \texttt{failover\allowbreak{}Transparente\allowbreak{}Com\allowbreak{}Barrel\allowbreak{}Caido} & --- & PASS \\
-    15 & \texttt{Gateway\allowbreak{}Failover\allowbreak{}Test} & \texttt{sem\allowbreak{}Barrels\allowbreak{}Lanca\allowbreak{}Remote\allowbreak{}Exception} & --- & PASS \\
-    \addlinespace[2pt]
-    16 & \texttt{Gateway\allowbreak{}Load\allowbreak{}Balancing\allowbreak{}Test} & \texttt{continua\allowbreak{}AServir\allowbreak{}Com\allowbreak{}Um\allowbreak{}So\allowbreak{}Barrel} & TF2 & PASS \\
-    17 & \texttt{Gateway\allowbreak{}Load\allowbreak{}Balancing\allowbreak{}Test} & \texttt{round\allowbreak{}Robin\allowbreak{}Distribui\allowbreak{}Pesquisas} & TF4 & PASS \\
-    18 & \texttt{Gateway\allowbreak{}Load\allowbreak{}Balancing\allowbreak{}Test} & \texttt{gateway\allowbreak{}Reinicia\allowbreak{}EServe\allowbreak{}Novos\allowbreak{}Pedidos} & TF6 & PASS \\
-    19 & \texttt{Gateway\allowbreak{}Load\allowbreak{}Balancing\allowbreak{}Test} & \texttt{listener\allowbreak{}Inalcancavel\allowbreak{}Nao\allowbreak{}Afeta\allowbreak{}Pesquisas} & TF6 & PASS \\
-    \addlinespace[2pt]
-    20 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{ordenacao\allowbreak{}Por\allowbreak{}In\allowbreak{}Links} & RF4 & PASS \\
-    21 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{conjuncao\allowbreak{}De\allowbreak{}Termos} & RF3 & PASS \\
-    22 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{paginas\allowbreak{}Seguintes} & RF7 & PASS \\
-    23 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{consulta\allowbreak{}De\allowbreak{}In\allowbreak{}Links} & RF5 & PASS \\
-    24 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{primeira\allowbreak{}Pagina} & RF7 & PASS \\
-    25 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{normalizacao\allowbreak{}De\allowbreak{}Pontuacao} & --- & PASS \\
-    \addlinespace[2pt]
-    26 & \texttt{Gateway\allowbreak{}Stats\allowbreak{}Test} & \texttt{estatisticas\allowbreak{}Listam\allowbreak{}Barrels} & --- & PASS \\
-    27 & \texttt{Gateway\allowbreak{}Stats\allowbreak{}Test} & \texttt{sem\allowbreak{}Alteracoes\allowbreak{}Nao\allowbreak{}Ha\allowbreak{}Notificacoes\allowbreak{}Periodicas} & --- & PASS \\
-    28 & \texttt{Gateway\allowbreak{}Stats\allowbreak{}Test} & \texttt{top\allowbreak{}Pesquisas\allowbreak{}ETempos\allowbreak{}Medios} & --- & PASS \\
-    29 & \texttt{Gateway\allowbreak{}Stats\allowbreak{}Test} & \texttt{registo\allowbreak{}Envia\allowbreak{}Estado\allowbreak{}Inicial} & --- & PASS \\
-    30 & \texttt{Gateway\allowbreak{}Stats\allowbreak{}Test} & \texttt{pesquisa\allowbreak{}Notifica\allowbreak{}Alteracao} & RF6 & PASS \\
-    \addlinespace[2pt]
-    31 & \texttt{Parallel\allowbreak{}Downloaders\allowbreak{}Test} & \texttt{downloaders\allowbreak{}Processam\allowbreak{}Em\allowbreak{}Paralelo\allowbreak{}Sem\allowbreak{}Duplicar} & TF5, TF7 & PASS \\
-    \addlinespace[2pt]
-    32 & \texttt{Recursive\allowbreak{}Crawl\allowbreak{}Test} & \texttt{indexa\allowbreak{}Todos\allowbreak{}Os\allowbreak{}Urls\allowbreak{}Descobertos} & RF2 & PASS \\
-    \addlinespace[2pt]
-    33 & \texttt{Replication\allowbreak{}Test} & \texttt{entrega\allowbreak{}Identica\allowbreak{}ATodas\allowbreak{}As\allowbreak{}Replicas} & TF1 & PASS \\
-    34 & \texttt{Replication\allowbreak{}Test} & \texttt{entregas\allowbreak{}Duplicadas\allowbreak{}Sao\allowbreak{}Idempotentes} & --- & PASS \\
-    35 & \texttt{Replication\allowbreak{}Test} & \texttt{replica\allowbreak{}Em\allowbreak{}Baixo\allowbreak{}Recebe\allowbreak{}Retransmissao} & --- & PASS \\
-    \addlinespace[2pt]
-    36 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{url\allowbreak{}Introduzido\allowbreak{}Pelo\allowbreak{}Utilizador\allowbreak{}Via\allowbreak{}Rmi} & --- & PASS \\
-    37 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{rejeita\allowbreak{}Urls\allowbreak{}Invalidos} & --- & PASS \\
-    38 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{take\allowbreak{}Remove\allowbreak{}Da\allowbreak{}Fila} & --- & PASS \\
-    39 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{url\allowbreak{}Sem\allowbreak{}Ack\allowbreak{}Sobrevive\allowbreak{}Ao\allowbreak{}Reinicio} & --- & PASS \\
-    40 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{aceita\allowbreak{}Http\allowbreak{}EIdempotente} & --- & PASS \\
-    41 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{enqueue\allowbreak{}All\allowbreak{}Ignora\allowbreak{}Invalidos} & --- & PASS \\
-    42 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{ack\allowbreak{}Remove\allowbreak{}Definitivamente} & --- & PASS \\
-    43 & \texttt{Barrel\allowbreak{}Index\allowbreak{}Test} & \texttt{todos\allowbreak{}Os\allowbreak{}Metodos\allowbreak{}De\allowbreak{}Indice} & --- & PASS \\
+    1 & \texttt{Advanced\allowbreak{}Search\allowbreak{}Test} & \texttt{exclusao\allowbreak{}De\allowbreak{}Termos} & X3 & PASS \\
+    2 & \texttt{Advanced\allowbreak{}Search\allowbreak{}Test} & \texttt{ranking\allowbreak{}Com\allowbreak{}Bonus\allowbreak{}No\allowbreak{}Titulo} & X3 & PASS \\
+    3 & \texttt{Barrel\allowbreak{}Persistence\allowbreak{}Test} & \texttt{test\allowbreak{}Corrupted\allowbreak{}File} & --- & PASS \\
+    4 & \texttt{Barrel\allowbreak{}Persistence\allowbreak{}Test} & \texttt{test\allowbreak{}Empty\allowbreak{}File} & --- & PASS \\
+    5 & \texttt{Barrel\allowbreak{}Persistence\allowbreak{}Test} & \texttt{test\allowbreak{}No\allowbreak{}Rewrite\allowbreak{}When\allowbreak{}Unchanged} & --- & PASS \\
+    6 & \texttt{Barrel\allowbreak{}Persistence\allowbreak{}Test} & \texttt{test\allowbreak{}Periodic\allowbreak{}Persist\allowbreak{}Only\allowbreak{}On\allowbreak{}Change} & --- & PASS \\
+    7 & \texttt{Barrel\allowbreak{}Persistence\allowbreak{}Test} & \texttt{test\allowbreak{}Persist\allowbreak{}And\allowbreak{}Reload} & --- & PASS \\
+    8 & \texttt{Barrel\allowbreak{}Persistence\allowbreak{}Test} & \texttt{test\allowbreak{}Sync\allowbreak{}Only\allowbreak{}When\allowbreak{}Empty} & --- & PASS \\
+    9 & \texttt{Barrel\allowbreak{}Remote\allowbreak{}Registration\allowbreak{}Test} & \texttt{registo\allowbreak{}Remoto\allowbreak{}Id\allowbreak{}Nao\allowbreak{}Autorizado} & --- & PASS \\
+    10 & \texttt{Barrel\allowbreak{}Remote\allowbreak{}Registration\allowbreak{}Test} & \texttt{registo\allowbreak{}Remoto\allowbreak{}Token\allowbreak{}Invalido} & --- & PASS \\
+    11 & \texttt{Barrel\allowbreak{}Remote\allowbreak{}Registration\allowbreak{}Test} & \texttt{registo\allowbreak{}Remoto\allowbreak{}Via\allowbreak{}Gateway} & --- & PASS \\
+    12 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{barrel\allowbreak{}Reiniciado\allowbreak{}Recupera\allowbreak{}Estado} & TF3/X4 & PASS \\
+    13 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{gateway\allowbreak{}Pesquisa\allowbreak{}No\allowbreak{}Barrel\allowbreak{}Sincronizado} & TF3/X4 & PASS \\
+    14 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{nao\allowbreak{}Sobrescreve\allowbreak{}Indice\allowbreak{}Local} & TF3/X4 & PASS \\
+    15 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{novo\allowbreak{}Barrel\allowbreak{}Sincroniza\allowbreak{}Indice\allowbreak{}Com\allowbreak{}Existente} & TF3/X4 & PASS \\
+    16 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{registry\allowbreak{}Nulo\allowbreak{}Nao\allowbreak{}Falha} & TF3/X4 & PASS \\
+    17 & \texttt{Barrel\allowbreak{}Sync\allowbreak{}Test} & \texttt{sem\allowbreak{}Replica\allowbreak{}De\allowbreak{}Origem\allowbreak{}Nao\allowbreak{}Sincroniza} & TF3/X4 & PASS \\
+    18 & \texttt{Clean\allowbreak{}State\allowbreak{}Test} & \texttt{barrel\allowbreak{}Limpo\allowbreak{}Aceita\allowbreak{}Novos\allowbreak{}Dados} & D5 & PASS \\
+    19 & \texttt{Clean\allowbreak{}State\allowbreak{}Test} & \texttt{limpar\allowbreak{}Indice\allowbreak{}EDados\allowbreak{}De\allowbreak{}Teste} & D5 & PASS \\
+    20 & \texttt{Config\allowbreak{}Properties\allowbreak{}Test} & \texttt{chaves\allowbreak{}Desconhecidas\allowbreak{}Usam\allowbreak{}Valor\allowbreak{}Por\allowbreak{}Omissao} & M3 & PASS \\
+    21 & \texttt{Config\allowbreak{}Properties\allowbreak{}Test} & \texttt{parametros\allowbreak{}Sao\allowbreak{}Lidos\allowbreak{}Sem\allowbreak{}Recompilar} & M3 & PASS \\
+    22 & \texttt{Config\allowbreak{}Properties\allowbreak{}Test} & \texttt{todas\allowbreak{}As\allowbreak{}Chaves\allowbreak{}Documentadas\allowbreak{}Existem} & M3 & PASS \\
+    23 & \texttt{Config\allowbreak{}Properties\allowbreak{}Test} & \texttt{valores\allowbreak{}Sao\allowbreak{}Validos} & M3 & PASS \\
+    24 & \texttt{Downloader\allowbreak{}Retry\allowbreak{}Test} & \texttt{servidor\allowbreak{}Falha\allowbreak{}Duas\allowbreak{}Vezes\allowbreak{}Depois\allowbreak{}Sucesso} & TF5/7 & PASS \\
+    25 & \texttt{Downloader\allowbreak{}Retry\allowbreak{}Test} & \texttt{servidor\allowbreak{}Retorna429\allowbreak{}Retry\allowbreak{}Transitorio} & TF5/7 & PASS \\
+    26 & \texttt{Downloader\allowbreak{}Retry\allowbreak{}Test} & \texttt{servidor\allowbreak{}Retorna500\allowbreak{}Retry\allowbreak{}Transitorio} & TF5/7 & PASS \\
+    27 & \texttt{Downloader\allowbreak{}Retry\allowbreak{}Test} & \texttt{servidor\allowbreak{}Sempre\allowbreak{}Retorna404} & TF5/7 & PASS \\
+    28 & \texttt{Downloader\allowbreak{}Retry\allowbreak{}Test} & \texttt{timeout\allowbreak{}Conexao\allowbreak{}Retry\allowbreak{}Transitorio} & TF5/7 & PASS \\
+    29 & \texttt{End\allowbreak{}To\allowbreak{}End\allowbreak{}Indexing\allowbreak{}Test} & \texttt{url\allowbreak{}Do\allowbreak{}Utilizador\allowbreak{}Fica\allowbreak{}Pesquisavel} & RF1 & PASS \\
+    30 & \texttt{Gateway\allowbreak{}Exclusion\allowbreak{}Search\allowbreak{}Test} & \texttt{apenas\allowbreak{}Exclusoes\allowbreak{}Devolve\allowbreak{}Pagina\allowbreak{}Vazia} & X3 & PASS \\
+    31 & \texttt{Gateway\allowbreak{}Exclusion\allowbreak{}Search\allowbreak{}Test} & \texttt{java\allowbreak{}Sem\allowbreak{}Python\allowbreak{}Exclui\allowbreak{}Paginas\allowbreak{}Com\allowbreak{}Python} & X3 & PASS \\
+    32 & \texttt{Gateway\allowbreak{}Exclusion\allowbreak{}Search\allowbreak{}Test} & \texttt{traco\allowbreak{}No\allowbreak{}Meio\allowbreak{}Da\allowbreak{}Palavra\allowbreak{}ESeparador} & X3 & PASS \\
+    33 & \texttt{Gateway\allowbreak{}Failover\allowbreak{}Test} & \texttt{failover\allowbreak{}Transparente\allowbreak{}Com\allowbreak{}Barrel\allowbreak{}Caido} & TF2/6 & PASS \\
+    34 & \texttt{Gateway\allowbreak{}Failover\allowbreak{}Test} & \texttt{sem\allowbreak{}Barrels\allowbreak{}Lanca\allowbreak{}Remote\allowbreak{}Exception} & TF2/6 & PASS \\
+    35 & \texttt{Gateway\allowbreak{}Load\allowbreak{}Balancing\allowbreak{}Test} & \texttt{continua\allowbreak{}AServir\allowbreak{}Com\allowbreak{}Um\allowbreak{}So\allowbreak{}Barrel} & TF2/4/6 & PASS \\
+    36 & \texttt{Gateway\allowbreak{}Load\allowbreak{}Balancing\allowbreak{}Test} & \texttt{gateway\allowbreak{}Reinicia\allowbreak{}EServe\allowbreak{}Novos\allowbreak{}Pedidos} & TF2/4/6 & PASS \\
+    37 & \texttt{Gateway\allowbreak{}Load\allowbreak{}Balancing\allowbreak{}Test} & \texttt{listener\allowbreak{}Inalcancavel\allowbreak{}Nao\allowbreak{}Afeta\allowbreak{}Pesquisas} & TF2/4/6 & PASS \\
+    38 & \texttt{Gateway\allowbreak{}Load\allowbreak{}Balancing\allowbreak{}Test} & \texttt{round\allowbreak{}Robin\allowbreak{}Distribui\allowbreak{}Pesquisas} & TF2/4/6 & PASS \\
+    39 & \texttt{Gateway\allowbreak{}Reindex\allowbreak{}Test} & \texttt{reindexacao\allowbreak{}Explicita\allowbreak{}Reprocessa\allowbreak{}Url\allowbreak{}Sem\allowbreak{}Ciclo\allowbreak{}Timeout} & RF1 & PASS \\
+    40 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{conjuncao\allowbreak{}De\allowbreak{}Termos} & RF3 & PASS \\
+    41 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{consulta\allowbreak{}De\allowbreak{}In\allowbreak{}Links} & RF5 & PASS \\
+    42 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{normalizacao\allowbreak{}De\allowbreak{}Pontuacao} & --- & PASS \\
+    43 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{ordenacao\allowbreak{}Por\allowbreak{}In\allowbreak{}Links} & RF4 & PASS \\
+    44 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{paginas\allowbreak{}Seguintes} & RF7 & PASS \\
+    45 & \texttt{Gateway\allowbreak{}Search\allowbreak{}Test} & \texttt{primeira\allowbreak{}Pagina} & RF7 & PASS \\
+    46 & \texttt{Gateway\allowbreak{}Stats\allowbreak{}Test} & \texttt{estatisticas\allowbreak{}Listam\allowbreak{}Barrels} & RF6 & PASS \\
+    47 & \texttt{Gateway\allowbreak{}Stats\allowbreak{}Test} & \texttt{pesquisa\allowbreak{}Notifica\allowbreak{}Alteracao} & RF6 & PASS \\
+    48 & \texttt{Gateway\allowbreak{}Stats\allowbreak{}Test} & \texttt{registo\allowbreak{}Envia\allowbreak{}Estado\allowbreak{}Inicial} & RF6 & PASS \\
+    49 & \texttt{Gateway\allowbreak{}Stats\allowbreak{}Test} & \texttt{sem\allowbreak{}Alteracoes\allowbreak{}Nao\allowbreak{}Ha\allowbreak{}Notificacoes\allowbreak{}Periodicas} & RF6 & PASS \\
+    50 & \texttt{Gateway\allowbreak{}Stats\allowbreak{}Test} & \texttt{top\allowbreak{}Pesquisas\allowbreak{}ETempos\allowbreak{}Medios} & RF6 & PASS \\
+    51 & \texttt{Git\allowbreak{}Hub\allowbreak{}Index\allowbreak{}Service\allowbreak{}Test} & \texttt{exige\allowbreak{}Token\allowbreak{}Do\allowbreak{}Git\allowbreak{}Hub} & Meta 2 & PASS \\
+    52 & \texttt{Git\allowbreak{}Hub\allowbreak{}Index\allowbreak{}Service\allowbreak{}Test} & \texttt{pesquisa\allowbreak{}Ficheiros\allowbreak{}ERemove\allowbreak{}Palavras\allowbreak{}Vazias\allowbreak{}Da\allowbreak{}Consulta} & Meta 2 & PASS \\
+    53 & \texttt{Multicast\allowbreak{}Parallel\allowbreak{}Test} & \texttt{falha\allowbreak{}Numa\allowbreak{}Nao\allowbreak{}Impede\allowbreak{}Outras} & TF1 & PASS \\
+    54 & \texttt{Multicast\allowbreak{}Parallel\allowbreak{}Test} & \texttt{replica\allowbreak{}Lenta\allowbreak{}Nao\allowbreak{}Atrasa\allowbreak{}Rapida} & TF1 & PASS \\
+    55 & \texttt{Multicast\allowbreak{}Parallel\allowbreak{}Test} & \texttt{send\allowbreak{}Nao\allowbreak{}Bloqueia\allowbreak{}Alem\allowbreak{}Do\allowbreak{}Timeout} & TF1 & PASS \\
+    56 & \texttt{Open\allowbreak{}Ai\allowbreak{}Summary\allowbreak{}Service\allowbreak{}Test} & \texttt{nao\allowbreak{}Chama\allowbreak{}Open\allowbreak{}Ai\allowbreak{}Quando\allowbreak{}Nao\allowbreak{}Ha\allowbreak{}Resultados} & Meta 2 & PASS \\
+    57 & \texttt{Open\allowbreak{}Ai\allowbreak{}Summary\allowbreak{}Service\allowbreak{}Test} & \texttt{nao\allowbreak{}Chama\allowbreak{}Open\allowbreak{}Ai\allowbreak{}Sem\allowbreak{}Chave\allowbreak{}Configurada} & Meta 2 & PASS \\
+    58 & \texttt{Open\allowbreak{}Ai\allowbreak{}Summary\allowbreak{}Service\allowbreak{}Test} & \texttt{resume\allowbreak{}Resultados\allowbreak{}Usando\allowbreak{}Responses\allowbreak{}Api\allowbreak{}EExtrai\allowbreak{}Texto\allowbreak{}De\allowbreak{}Todos\allowbreak{}Os\allowbreak{}Itens} & Meta 2 & PASS \\
+    59 & \texttt{Open\allowbreak{}Ai\allowbreak{}Summary\allowbreak{}Service\allowbreak{}Test} & \texttt{transforma\allowbreak{}Erros\allowbreak{}Http\allowbreak{}Da\allowbreak{}Open\allowbreak{}Ai\allowbreak{}Em\allowbreak{}Erro\allowbreak{}Controlado} & Meta 2 & PASS \\
+    60 & \texttt{Parallel\allowbreak{}Downloaders\allowbreak{}Test} & \texttt{downloaders\allowbreak{}Processam\allowbreak{}Em\allowbreak{}Paralelo\allowbreak{}Sem\allowbreak{}Duplicar} & TF5/7 & PASS \\
+    61 & \texttt{Recursive\allowbreak{}Crawl\allowbreak{}Test} & \texttt{indexa\allowbreak{}Todos\allowbreak{}Os\allowbreak{}Urls\allowbreak{}Descobertos} & RF2 & PASS \\
+    62 & \texttt{Replication\allowbreak{}Test} & \texttt{descobre\allowbreak{}Replica\allowbreak{}Registada\allowbreak{}Depois\allowbreak{}Do\allowbreak{}Arranque} & TF1 & PASS \\
+    63 & \texttt{Replication\allowbreak{}Test} & \texttt{entrega\allowbreak{}Identica\allowbreak{}ATodas\allowbreak{}As\allowbreak{}Replicas} & TF1 & PASS \\
+    64 & \texttt{Replication\allowbreak{}Test} & \texttt{entregas\allowbreak{}Duplicadas\allowbreak{}Sao\allowbreak{}Idempotentes} & TF1 & PASS \\
+    65 & \texttt{Replication\allowbreak{}Test} & \texttt{replica\allowbreak{}Em\allowbreak{}Baixo\allowbreak{}Recebe\allowbreak{}Retransmissao} & TF1 & PASS \\
+    66 & \texttt{Stats\allowbreak{}Web\allowbreak{}Socket\allowbreak{}Handler\allowbreak{}Test} & \texttt{envia\allowbreak{}Snapshot\allowbreak{}Atual\allowbreak{}Na\allowbreak{}Ligacao\allowbreak{}EIgnora\allowbreak{}Valores\allowbreak{}Iguais} & Meta 2 & PASS \\
+    67 & \texttt{Stats\allowbreak{}Web\allowbreak{}Socket\allowbreak{}Handler\allowbreak{}Test} & \texttt{remove\allowbreak{}Sessao\allowbreak{}Fechada\allowbreak{}Ao\allowbreak{}Publicar} & Meta 2 & PASS \\
+    68 & \texttt{Stop\allowbreak{}Words\allowbreak{}Test} & \texttt{reconhece\allowbreak{}Palavras\allowbreak{}Vazias\allowbreak{}Em\allowbreak{}Varias\allowbreak{}Linguas} & Grupo de 3 & PASS \\
+    69 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{aceita\allowbreak{}Http\allowbreak{}EIdempotente} & --- & PASS \\
+    70 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{ack\allowbreak{}Remove\allowbreak{}Definitivamente} & --- & PASS \\
+    71 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{dois\allowbreak{}Downloaders\allowbreak{}Nao\allowbreak{}Duplicam\allowbreak{}Url} & --- & PASS \\
+    72 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{enqueue\allowbreak{}All\allowbreak{}Ignora\allowbreak{}Invalidos} & --- & PASS \\
+    73 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{index\allowbreak{}Url\allowbreak{}Explicito\allowbreak{}Permite\allowbreak{}Reindex} & --- & PASS \\
+    74 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{reinicio\allowbreak{}Preserva\allowbreak{}Visitados} & --- & PASS \\
+    75 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{rejeita\allowbreak{}Urls\allowbreak{}Invalidos} & --- & PASS \\
+    76 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{take\allowbreak{}Remove\allowbreak{}Da\allowbreak{}Fila} & --- & PASS \\
+    77 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{url\allowbreak{}Introduzido\allowbreak{}Pelo\allowbreak{}Utilizador\allowbreak{}Via\allowbreak{}Rmi} & --- & PASS \\
+    78 & \texttt{Url\allowbreak{}Queue\allowbreak{}Test} & \texttt{url\allowbreak{}Sem\allowbreak{}Ack\allowbreak{}Sobrevive\allowbreak{}Ao\allowbreak{}Reinicio} & --- & PASS \\
+    79 & \texttt{Web\allowbreak{}Api\allowbreak{}Controller\allowbreak{}Test} & \texttt{devolve503\allowbreak{}Quando\allowbreak{}Gateway\allowbreak{}Rmi\allowbreak{}Falha} & Meta 2 & PASS \\
+    80 & \texttt{Web\allowbreak{}Api\allowbreak{}Controller\allowbreak{}Test} & \texttt{indexacao\allowbreak{}Devolve\allowbreak{}Accepted\allowbreak{}Quando\allowbreak{}Url\allowbreak{}EValido} & Meta 2 & PASS \\
+    81 & \texttt{Web\allowbreak{}Api\allowbreak{}Controller\allowbreak{}Test} & \texttt{indexa\allowbreak{}Ficheiros\allowbreak{}Encontrados\allowbreak{}No\allowbreak{}Git\allowbreak{}Hub} & Meta 2 & PASS \\
+    82 & \texttt{Web\allowbreak{}Api\allowbreak{}Controller\allowbreak{}Test} & \texttt{pesquisa\allowbreak{}Devolve\allowbreak{}Pagina\allowbreak{}De\allowbreak{}Resultados} & Meta 2 & PASS \\
+    83 & \texttt{Web\allowbreak{}Api\allowbreak{}Controller\allowbreak{}Test} & \texttt{rejeita\allowbreak{}Pagina\allowbreak{}Negativa} & Meta 2 & PASS \\
+    84 & \texttt{Web\allowbreak{}Api\allowbreak{}Controller\allowbreak{}Test} & \texttt{resumo\allowbreak{}Ai\allowbreak{}Usa\allowbreak{}Resultados\allowbreak{}Da\allowbreak{}Gateway} & Meta 2 & PASS \\
+    85 & \texttt{Web\allowbreak{}Page\allowbreak{}Controller\allowbreak{}Test} & \texttt{apresenta\allowbreak{}Ligacoes\allowbreak{}Recebidas\allowbreak{}Na\allowbreak{}Pagina\allowbreak{}Web} & Meta 2 & PASS \\
+    86 & \texttt{Web\allowbreak{}Page\allowbreak{}Controller\allowbreak{}Test} & \texttt{apresenta\allowbreak{}Resultados\allowbreak{}De\allowbreak{}Pesquisa\allowbreak{}Na\allowbreak{}Pagina\allowbreak{}Web} & Meta 2 & PASS \\
+    87 & \texttt{Web\allowbreak{}Page\allowbreak{}Controller\allowbreak{}Test} & \texttt{envia\allowbreak{}Ficheiros\allowbreak{}Do\allowbreak{}Git\allowbreak{}Hub\allowbreak{}Para\allowbreak{}Fila\allowbreak{}Atraves\allowbreak{}Da\allowbreak{}Pagina\allowbreak{}Web} & Meta 2 & PASS \\
+    88 & \texttt{Web\allowbreak{}Page\allowbreak{}Controller\allowbreak{}Test} & \texttt{erro\allowbreak{}De\allowbreak{}Pesquisa\allowbreak{}Com\allowbreak{}Parametro\allowbreak{}Invalido\allowbreak{}EApresentado\allowbreak{}Como\allowbreak{}Pagina} & Meta 2 & PASS \\
+    89 & \texttt{Web\allowbreak{}Page\allowbreak{}Controller\allowbreak{}Test} & \texttt{home\allowbreak{}Renderiza\allowbreak{}Formulario\allowbreak{}Web} & Meta 2 & PASS \\
+    90 & \texttt{Web\allowbreak{}Page\allowbreak{}Controller\allowbreak{}Test} & \texttt{indexa\allowbreak{}Url\allowbreak{}Atraves\allowbreak{}Do\allowbreak{}Formulario\allowbreak{}Web} & Meta 2 & PASS \\
+    91 & \texttt{Gemini\allowbreak{}Summary\allowbreak{}Service\allowbreak{}Test} & \texttt{devolve\allowbreak{}Mensagem\allowbreak{}Amigavel\allowbreak{}Quando\allowbreak{}Api\allowbreak{}Responde\allowbreak{}Com\allowbreak{}Erro} & Meta 2 & PASS \\
+    92 & \texttt{Gemini\allowbreak{}Summary\allowbreak{}Service\allowbreak{}Test} & \texttt{devolve\allowbreak{}Mensagem\allowbreak{}Amigavel\allowbreak{}Quando\allowbreak{}Chave\allowbreak{}Nao\allowbreak{}Esta\allowbreak{}Configurada} & Meta 2 & PASS \\
+    93 & \texttt{Gemini\allowbreak{}Summary\allowbreak{}Service\allowbreak{}Test} & \texttt{envia\allowbreak{}Pedido\allowbreak{}Rest\allowbreak{}EExtrai\allowbreak{}Analise\allowbreak{}Da\allowbreak{}Resposta} & Meta 2 & PASS \\
+    \midrule
+    \textbf{Total} & & & & \textbf{93/93 PASS} \\
     \bottomrule
 \end{longtable}
-
-\smallskip
-{\footnotesize
---- assinala testes de suporte e de regressão sem ponto directo na checklist
-(contribuem para M4). Execução de 31/10/2026: 43 testes, 43 PASS,
-0 falhas, 0 erros e 0 ignorados.}
 \endgroup

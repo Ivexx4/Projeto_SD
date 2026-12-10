@@ -9,6 +9,7 @@ import pt.uc.sd.googol.client.SearchPage;
 import pt.uc.sd.googol.web.gateway.GatewayClient;
 import pt.uc.sd.googol.web.WebApplication;
 import pt.uc.sd.googol.web.mvc.WebPageController;
+import pt.uc.sd.googol.web.gemini.GeminiSummaryService;
 import pt.uc.sd.googol.web.websocket.StatsWebSocketHandler;
 import pt.uc.sd.googol.web.openai.GitHubIndexService;
 
@@ -41,6 +42,9 @@ class WebPageControllerTest {
     @MockitoBean
     private GitHubIndexService githubIndexService;
 
+    @MockitoBean
+    private GeminiSummaryService geminiSummaryService;
+
     @Test
     void homeRenderizaFormularioWeb() throws Exception {
         when(gateway.isConnected()).thenReturn(true);
@@ -65,14 +69,19 @@ class WebPageControllerTest {
                 0,
                 10,
                 1));
+        when(geminiSummaryService.generateContextualAnalysis(
+                eq("java"), org.mockito.ArgumentMatchers.anyList()))
+                .thenReturn("Análise contextualizada.");
 
         mockMvc.perform(get("/search").param("query", "java"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Java")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Citação de teste")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("https://example.test")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("https://example.test")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Análise contextualizada.")));
 
         verify(gateway).search(eq("java"), anyInt());
+        verify(geminiSummaryService).generateContextualAnalysis(eq("java"), org.mockito.ArgumentMatchers.anyList());
     }
 
     @Test

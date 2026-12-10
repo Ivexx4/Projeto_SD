@@ -1,7 +1,7 @@
 \chapter{Testes}
 
-Bateria JUnit~5 (\texttt{mvnw test}) com \textbf{43 testes em 12 classes}, cada uma com RMI Registry e fila em disco isolados. Execução de 31/10/2026 (Windows, Java~23): \textbf{43 PASS, 0 falhas, 0 erros, 0 ignorados} (cerca de 14\,s). A Tabela~\ref{tab:testes} descreve cada teste e o ponto da checklist que cobre (RF: requisitos funcionais; TF: tolerância a falhas).
+Bateria JUnit~5 (\texttt{mvnw verify}) com \textbf{93 testes em 26 classes}. Execução de 10/12/2026 (Windows, Java~25): \textbf{93 PASS, 0 falhas, 0 erros, 0 ignorados}. Os testes cobrem o núcleo RMI, os fluxos MVC e REST, WebSockets e integrações externas simuladas, incluindo Gemini. A Tabela~\ref{tab:testes} descreve os testes e o ponto da checklist que cobrem (RF: requisitos funcionais; TF: tolerância a falhas).
 
 \input{tables/testes}
 
-Um ensaio manual com o sistema completo (Gateway, 2 Barrels, Downloaders e cliente) confirmou a indexação e replicação idêntica de 187 páginas em ambos os Barrels.
+Os testes end-to-end locais validam a indexação, pesquisa e replicação em processos simulados/locais. A execução distribuída em duas máquinas e chamadas reais a serviços externos são passos manuais ainda pendentes; não são declarados como resultados desta bateria.
