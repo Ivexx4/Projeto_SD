@@ -1,8 +1,5 @@
-package com.googol.web.websocket;
+package pt.uc.sd.googol.web.websocket;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.googol.web.shared.SystemStats;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -10,18 +7,17 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
+import pt.uc.sd.googol.gateway.SystemStats;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Distribui aos browsers o último estado conhecido e apenas as alterações seguintes.
- */
 @Component
 public class StatsWebSocketHandler extends TextWebSocketHandler {
-
     private static final Logger logger = LoggerFactory.getLogger(StatsWebSocketHandler.class);
 
     private final ObjectMapper objectMapper;
@@ -46,9 +42,6 @@ public class StatsWebSocketHandler extends TextWebSocketHandler {
         sessions.remove(session);
     }
 
-    /**
-     * Atualiza o snapshot e notifica os clientes apenas quando os valores mudam.
-     */
     public void publish(SystemStats stats) {
         SystemStats previous = latestStats.getAndSet(stats);
         if (stats.equals(previous)) {
@@ -77,7 +70,7 @@ public class StatsWebSocketHandler extends TextWebSocketHandler {
                     session.sendMessage(new TextMessage(json));
                 }
             }
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             logger.error("Não foi possível serializar as estatísticas para WebSocket.", e);
         } catch (IOException e) {
             sessions.remove(session);

@@ -105,12 +105,13 @@ controlado e parar os Downloaders com `Ctrl+C` quando a demonstração terminar.
 
 ## 3. Demonstração em duas máquinas
 
-Substituir os endereços de exemplo abaixo pelos IPs reais da rede. Os exemplos
-assumem:
+Substituir os endereços de exemplo abaixo pelos IPs reais da rede. A topologia
+da defesa assume:
 
-- Máquina 1: Gateway, Barrels 1 e 3 e Downloader 1, IP `172.20.10.3`.
-- Máquina 2: Barrel 2, Downloader 2 e cliente, IP `172.20.10.2`.
-- Um Downloader em cada máquina.
+- Máquina 1: Gateway, um Storage Barrel, um Downloader e cliente RMI,
+  por exemplo `172.20.10.3`.
+- Máquina 2: segundo Storage Barrel, servidor Web e browser,
+  por exemplo `172.20.10.2`.
 
 Copiar o projeto para ambas as máquinas e executar `.\mvnw.cmd clean package`
 em cada uma antes da demonstração.
@@ -122,13 +123,15 @@ ping 172.20.10.3
 Test-NetConnection 172.20.10.3 -Port 1099
 ```
 
-A firewall tem de permitir a comunicação RMI entre as máquinas. Além do porto
-`1099`, o RMI pode usar portos dinâmicos.
+A firewall tem de permitir tráfego TCP bidirecional entre as máquinas para RMI.
+O Registry usa `1099`, mas os objetos RMI exportados podem usar portos dinâmicos;
+permitir apenas `1099` pode não ser suficiente. Manter as máquinas numa rede
+confiável e limitar as regras de firewall aos IPs uma da outra.
 
 Antes de arrancar, confirmar em ambos os `googol.properties`:
 
 ```properties
-barrel.replicas=1,2,3
+barrel.replicas=1,2
 barrel.registration.token=<o mesmo segredo aleatório não vazio nas duas máquinas>
 ```
 
@@ -154,52 +157,56 @@ java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/depende
 java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 1 1099
 ```
 
-**Terminal 3 — Barrel 3**
+**Terminal 3 — Downloader**
 
 ```powershell
-java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 3 1099
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.downloader.DownloaderMain 172.20.10.3 1099 1 1,2 1
 ```
 
-**Terminal 4 — Downloader 1**
+**Terminal 4 — Cliente RMI**
 
 ```powershell
-# Uso: DownloaderMain [host] [porto] [nThreads] [idsRéplicas] [idInicial]
-java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.downloader.DownloaderMain 172.20.10.3 1099 1 1,2,3 1
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.client.GoogolClient 172.20.10.3 1099
 ```
 
 ### Máquina 2 — IP `172.20.10.2`
 
-Abrir terminais separados.
+Abrir terminais separados. O projeto deve estar compilado nesta máquina.
 
 **Terminal 1 — Barrel 2, registado na Gateway da Máquina 1**
 
 ```powershell
-# Uso: BarrelServer [id] [porto] [hostRegistry]
 java "-Djava.rmi.server.hostname=172.20.10.2" -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 2 1099 172.20.10.3
 ```
 
-**Terminal 2 — Downloader 2**
+**Terminal 2 — Servidor Web**
 
 ```powershell
-# Uso: DownloaderMain [host] [porto] [nThreads] [idsRéplicas] [idInicial]
-java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.downloader.DownloaderMain 172.20.10.3 1099 1 1,2,3 2
+$env:GOOGOL_GATEWAY_HOST = "172.20.10.3"
+$env:GOOGOL_GATEWAY_PORT = "1099"
+# Opcional: introduzir os tokens sem os escrever no histórico do terminal.
+$secret = Read-Host "GitHub token (Enter para ignorar)" -AsSecureString
+if ($secret.Length -gt 0) {
+    $env:GITHUB_TOKEN = [System.Net.NetworkCredential]::new("", $secret).Password
+}
+# Opcional: configurar/testar OpenAI apenas pelo titular da chave.
+# $secret = Read-Host "OpenAI API key" -AsSecureString
+# if ($secret.Length -gt 0) {
+#     $env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new("", $secret).Password
+# }
+.\mvnw.cmd spring-boot:run
 ```
 
-**Terminal 3 — cliente**
+Abrir `http://localhost:8080` no browser da Máquina 2. As chaves são variáveis
+de ambiente do processo web: não as guardar no Git, em `googol.properties` ou
+em capturas de ecrã. O teste real da integração OpenAI deve ser feito pelo dono
+da chave; os testes automatizados usam um servidor HTTP simulado.
 
-```powershell
-# Uso: GoogolClient [host] [porto]
-java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.client.GoogolClient 172.20.10.3 1099
-```
-
-No cliente, usar as opções `1` e `4` para confirmar que a pesquisa funciona e
-que as estatísticas mostram os três Barrels. Os Downloaders aparecem como
-`Downloader 1` e `Downloader 2` nos respetivos terminais; o último argumento
-define o ID inicial de cada processo.
-Os Downloaders descobrem automaticamente novos `Barrel_*` no Registry;
-não é necessário reiniciá-los quando um Barrel é registado. Páginas antigas são
-recuperadas pelo snapshot inicial do Barrel novo; páginas seguintes são enviadas
-automaticamente pelos Downloaders em execução.
+No cliente RMI da Máquina 1, usar as opções de pesquisa e estatísticas para
+confirmar o serviço e os dois Barrels ativos. No browser da Máquina 2, pesquisar
+uma página e confirmar as estatísticas em tempo real. Os Downloaders descobrem
+automaticamente novos `Barrel_*`; o Barrel 2 recebe um snapshot inicial ao
+registar-se e as páginas seguintes são enviadas pelos Downloaders.
 
 ## 4. Demonstração de sincronização de um Barrel novo
 

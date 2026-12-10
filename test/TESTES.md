@@ -296,15 +296,15 @@ Em cada máquina, iniciar cada comando Java num terminal PowerShell separado.
 
 Exemplo desta demonstração:
 
-- **Máquina 1 (Gateway + Barrels 1 e 3 + Downloader 1):** `172.20.10.3`
-- **Máquina 2 (Barrel 2 + Downloader 2 + cliente):** `172.20.10.2`
+- **Máquina 1 (Gateway + Barrel 1 + Downloader + cliente RMI):** `172.20.10.3`
+- **Máquina 2 (Barrel 2 + servidor Web + browser):** `172.20.10.2`
 
 Antes de arrancar, definir o mesmo valor secreto não vazio em
 `barrel.registration.token` no `googol.properties` das duas máquinas. O Barrel 2
 pede à Gateway que o registe no Registry local; o Registry RMI padrão não aceita
 `rebind` remoto.
 
-### Máquina 1 — Gateway + Barrels 1 e 3 + Downloader 1 (`172.20.10.3`)
+### Máquina 1 — Gateway + Barrel 1 + Downloader + cliente (`172.20.10.3`)
 
 ```powershell
 # 1. Gateway (cria o RMI Registry e fica à escuta em 1099)
@@ -313,33 +313,29 @@ java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/depende
 # 2. Barrel 1 (regista-se no Registry local da máquina 1)
 java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 1 1099
 
-# 3. Barrel 3 (também fica no Registry local)
-java "-Djava.rmi.server.hostname=172.20.10.3" -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 3 1099
-
-# 4. Downloader 1 (liga-se à Gateway da máquina 1)
+# 3. Downloader (liga-se à Gateway da máquina 1)
 #    Uso: DownloaderMain [host] [porto] [nThreads] [idsRéplicas] [idInicial]
-java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.downloader.DownloaderMain 172.20.10.3 1099 1 1,2,3 1
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.downloader.DownloaderMain 172.20.10.3 1099 1 1,2 1
+
+# 4. Cliente RMI
+java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.client.GoogolClient 172.20.10.3 1099
 ```
 
-### Máquina 2 — Barrel 2 + Downloader 2 + Cliente (`172.20.10.2`)
+### Máquina 2 — Barrel 2 + servidor Web + browser (`172.20.10.2`)
 
 ```powershell
 # 1. Barrel 2: anuncia o IP desta máquina e regista-se na Gateway da máquina 1
 #    Uso: BarrelServer [id] [porto] [hostRegistry]
 java "-Djava.rmi.server.hostname=172.20.10.2" -cp "target/classes;target/dependency/*" pt.uc.sd.googol.barrel.BarrelServer 2 1099 172.20.10.3
 
-# 2. Downloader 2 (ID diferente do Downloader 1)
-#    Uso: DownloaderMain [host] [porto] [nThreads] [idsRéplicas] [idInicial]
-java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.downloader.DownloaderMain 172.20.10.3 1099 1 1,2,3 2
-
-# 3. Cliente
-#    Uso: GoogolClient [host] [porto]
-java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.client.GoogolClient 172.20.10.3 1099
+# 2. Servidor Web: encaminha RMI para a Gateway na máquina 1
+$env:GOOGOL_GATEWAY_HOST = "172.20.10.3"
+$env:GOOGOL_GATEWAY_PORT = "1099"
+.\mvnw.cmd spring-boot:run
 ```
 
-Os IDs dos Barrels têm de constar em `barrel.replicas=1,2,3` nos dois
-`googol.properties`. O último argumento do `DownloaderMain` define o ID inicial:
-`1` no primeiro PC e `2` no segundo, distinguindo as mensagens nos terminais.
+Abrir `http://localhost:8080` no browser da máquina 2. Os IDs dos Barrels têm
+de constar em `barrel.replicas=1,2` nos dois `googol.properties`.
 
 Notas importantes:
 
@@ -347,10 +343,8 @@ Notas importantes:
   objetos RMI (Gateway, Barrels), para que os stubs contenham um endereço
   alcançável pela outra máquina.
 - A firewall de ambas as máquinas tem de permitir o porto 1099 e os portos
-  dinâmicos usados pelo RMI. Em redes restritas, configure também
-  `-Djava.rmi.server.port` / `-Djava.rmi.server.randomIDs` ou abra a aplicação
-  Java na firewall.
-- A ordem é: Gateway → Barrels → Downloaders → Cliente.
+  dinâmicos usados pelo RMI; limitar a regra à porta 1099 pode não ser suficiente.
+- A ordem é: Gateway → Barrels → Downloader → cliente RMI e servidor Web.
 - Se o Barrel 2 arrancar depois do Barrel 1 já ter dados, deve sincronizar
   automaticamente (secção 7) e o log confirma a cópia.
 
@@ -360,10 +354,12 @@ Na máquina 2:
 
 ```powershell
 ping 172.20.10.3
+Test-NetConnection 172.20.10.3 -Port 1099
 ```
 
-No cliente, pesquise um termo e consulte as estatísticas (opção `4`): devem
-aparecer `Barrel_1`, `Barrel_2` e `Barrel_3`.
+No cliente RMI da máquina 1, confirmar pesquisa e estatísticas com `Barrel_1`
+e `Barrel_2`. No browser da máquina 2, testar pesquisa Web e atualização das
+estatísticas em tempo real.
 
 ---
 
@@ -374,15 +370,16 @@ Checklist dos pontos manuais (M1, M2, M5, D1–D5):
 - [ ] **D1** — Chegar 15 minutos antes e ligar as duas máquinas.
 - [ ] **D2** — Duas máquinas na mesma rede, com o projeto compilado
       (`.\mvnw.cmd clean package`) e os IPs confirmados.
-- [ ] **D3** — Máquina 1 com Gateway, Barrel 1 e Downloader 1 (secção 8).
-- [ ] **D4** — Máquina 2 com Barrel 2, Downloader 2 e Cliente (secção 8).
+- [ ] **D3** — Máquina 1 com Gateway, Barrel 1, Downloader e cliente RMI (secção 8).
+- [ ] **D4** — Máquina 2 com Barrel 2, servidor Web e browser (secção 8).
 - [ ] **D5** — Apagar os dados de teste antes da demonstração:
   1. parar Gateway, Barrels, Downloaders e clientes;
   2. apagar `urls_queue.dat` (ou o `queue.file` configurado);
-  3. reiniciar a Gateway e os Barrels;
-  4. confirmar no cliente que uma pesquisa devolve zero resultados.
+  3. apagar `data/barrel_*.dat` (ou os snapshots no `barrel.data.dir`);
+  4. reiniciar a Gateway e os Barrels;
+  5. confirmar no cliente que uma pesquisa devolve zero resultados.
 - [ ] **M1** — Pontualidade.
-- [ ] **M2** — Mostrar as duas máquinas a correr e as estatísticas com três Barrels.
+- [ ] **M2** — Mostrar as duas máquinas a correr e as estatísticas com dois Barrels.
 - [ ] **M5** — Código legível e documentado: abrir o Javadoc de uma classe e
       explicar a divisão de responsabilidades.
 

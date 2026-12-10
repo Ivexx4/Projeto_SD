@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="pt" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Serviço indisponível | Googol</title>
+    <link rel="stylesheet" th:href="@{/styles.css}">
+</head>
+<body>
+<main class="container">
+    <section class="panel">
+        <h1>Não foi possível concluir o pedido</h1>
+        <p class="notice error" th:text="${message}">Verifica a ligação à Gateway RMI.</p>
+        <a class="button secondary" th:href="@{/}">Voltar ao início</a>
+    </section>
+</main>
+</body>
+</html>

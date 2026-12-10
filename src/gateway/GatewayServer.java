@@ -5,6 +5,7 @@ import pt.uc.sd.googol.barrel.SearchResult;
 import pt.uc.sd.googol.barrel.BarrelServer;
 import pt.uc.sd.googol.client.SearchPage;
 import pt.uc.sd.googol.config.GoogolConfig;
+import pt.uc.sd.googol.config.StopWords;
 
 import java.io.*;
 import java.net.URI;
@@ -225,7 +226,14 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
         List<String> terms = new ArrayList<>();
         Matcher m = TOKENIZER.matcher(q);
         while (m.find()) {
-            terms.add(m.group(1));
+            String term = m.group(1);
+            if (term.startsWith("-")) {
+                if (term.length() > 1 && StopWords.shouldIndex(term.substring(1))) {
+                    terms.add(term);
+                }
+            } else if (StopWords.shouldIndex(term)) {
+                terms.add(term);
+            }
         }
         return terms.toArray(new String[0]);
     }

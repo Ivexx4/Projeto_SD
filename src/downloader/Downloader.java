@@ -7,6 +7,7 @@ import org.jsoup.nodes.Element;
 import org.jsoup.UnsupportedMimeTypeException;
 
 import pt.uc.sd.googol.config.GoogolConfig;
+import pt.uc.sd.googol.config.StopWords;
 import pt.uc.sd.googol.gateway.UrlQueueService;
 import pt.uc.sd.googol.gateway.GatewayServer;
 
@@ -143,7 +144,7 @@ public class Downloader implements Runnable {
 
                     Set<String> words = new LinkedHashSet<>();
                     for (String w : (title + " " + text).toLowerCase().split("[^\\p{L}\\p{N}]+"))
-                        if (!w.isEmpty()) words.add(w);
+                        if (StopWords.shouldIndex(w)) words.add(w);
 
                     Set<String> links = new LinkedHashSet<>();
                     for (Element a : doc.select("a[href]")) {

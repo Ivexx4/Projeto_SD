@@ -145,9 +145,11 @@ class DownloaderRetryTest extends GatewayTestSupport {
         String url = baseUrl + "/not-found";
         gateway.indexUrl(url);
 
-        // Aguarda o URL ser processado (sem retries, falha permanente)
-        assertTrue(await(() -> gateway.size() == 0, 15_000),
-                "O URL deve ser processado (falha permanente) e removido da fila");
+        // A fila pode ficar vazia assim que o Downloader retira o URL, antes do pedido HTTP.
+        assertTrue(await(() -> {
+            AtomicInteger count = requests.get("/not-found");
+            return count != null && count.get() > 0;
+        }, 15_000), "O Downloader deve efetuar o pedido HTTP");
 
         // Verifica que houve exatamente 1 pedido (sem retries para 404)
         AtomicInteger count = requests.get("/not-found");

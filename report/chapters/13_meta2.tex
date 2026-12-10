@@ -1,53 +1,56 @@
-\chapter{Meta 2: Aplicação Web e Integrações}
+\chapter{Extensão Web -- Meta 2}
 \label{cap:meta2}
 
-\section{Arquitetura Web}
+A Meta~2 acrescenta uma camada Web ao motor distribuído. A aplicação Spring Boot
+serve páginas Thymeleaf e recursos estáticos, enquanto o adaptador
+\texttt{RmiGatewayClient} encaminha operações para a Gateway existente por RMI.
+Assim, a interface Web não acede diretamente aos Barrels nem replica a lógica
+de pesquisa.
 
-A aplicação Web é executada como um processo Spring Boot independente e utiliza
-\texttt{GatewayRmiClient} para localizar a Gateway no Registry RMI. A Gateway continua a ser
-o ponto de entrada para as operações do motor; o módulo Web não acede diretamente aos
-Barrels nem aos Downloaders.
+\section{Interface e API REST}
 
-O controlador \texttt{IntegrationPageController} publica a página
-\texttt{/integrations}. A página inclui o estado recebido por WebSocket e a interface para
-pesquisar código no GitHub e solicitar a indexação de resultados. O endpoint
-\texttt{POST /api/github/search-and-index} recebe os termos, consulta a API GitHub e envia à
-Gateway os URLs dos ficheiros encontrados.
+A interface permite submeter URLs para indexação, pesquisar com paginação,
+consultar ligações recebidas e observar as estatísticas do sistema. Os
+controladores REST expõem as operações correspondentes:
 
-\section{Estatísticas em Tempo Real}
+\begin{itemize}
+    \item \texttt{GET /api/search}: pesquisa paginada;
+    \item \texttt{POST /api/index}: submete um URL à fila da Gateway;
+    \item \texttt{GET /api/links}: consulta as páginas que apontam para um URL;
+    \item \texttt{GET /api/stats}: devolve um instantâneo das estatísticas;
+    \item \texttt{POST /api/ai/summary}: resume os resultados da página atual
+    através da OpenAI Responses API;
+    \item \texttt{POST /api/github/index}: pesquisa ficheiros de código no
+    GitHub e submete os URLs encontrados à fila de indexação.
+\end{itemize}
 
-\texttt{GatewayStatsSubscription} exporta um \texttt{StatsListener} RMI e subscreve-o na
-Gateway quando a aplicação está pronta. Cada callback recebido é enviado ao
-\texttt{StatsWebSocketHandler}, que publica JSON no endpoint \texttt{/ws/stats}. Um browser
-recebe imediatamente o último snapshot conhecido ao estabelecer a ligação; depois, recebe
-novas mensagens apenas quando as estatísticas mudam. Assim, a atualização não depende de
-\emph{polling}. No encerramento, a aplicação remove a subscrição e desexporta o listener.
+As chaves de serviços externos são lidas de variáveis de ambiente no servidor
+(\texttt{OPENAI\_API\_KEY} e \texttt{GITHUB\_TOKEN}); não são incluídas no
+repositório nem enviadas pelo browser. Os testes automatizados substituem as
+APIs externas por servidores HTTP simulados, não exigindo chaves nem chamadas
+pagas.
 
-\section{Integração GitHub}
+\section{Atualizações em tempo real}
 
-A integração usa OAuth 2.0: o servidor gera um valor \texttt{state} aleatório guardado na
-sessão, redireciona o utilizador para a autorização GitHub e valida o \texttt{state} no
-\emph{callback}. O código devolvido é trocado por um token no servidor; o token não é enviado
-ao código JavaScript do browser. As credenciais OAuth são lidas das variáveis de ambiente
-\texttt{GITHUB\_CLIENT\_ID}, \texttt{GITHUB\_CLIENT\_SECRET} e
-\texttt{GITHUB\_REDIRECT\_URI}.
+A Gateway notifica o cliente Web por callback RMI quando as estatísticas
+mudam. O \texttt{StatsWebSocketHandler} publica esses instantâneos no endpoint
+\texttt{/ws/stats}. O browser apresenta o top~10 de pesquisas, os Barrels
+ativos e o tamanho dos respetivos índices, além dos tempos médios de resposta.
 
-Depois da autorização, a aplicação consulta \texttt{/search/code} com os termos indicados,
-limita a resposta a cinco ficheiros e solicita a indexação dos respetivos URLs através de
-\texttt{GatewayService.indexUrl}. A resposta HTTP indica quais os URLs aceites pela Gateway.
+\section{Indexação e pesquisa}
 
-\section{Estado e Trabalho em Falta}
+O Downloader remove palavras vazias em português, inglês, espanhol e francês
+antes de enviar os termos ao índice. A Gateway aplica a mesma lista às
+pesquisas para preservar a correspondência entre indexação e consulta.
+O endpoint GitHub usa a pesquisa de código da API GitHub; os URLs aceites são
+colocados na fila distribuída e processados pelos Downloaders existentes.
 
-Estão implementados a integração GitHub descrita acima e o fluxo Gateway--callback RMI--
-WebSocket para as estatísticas. A análise contextual de resultados através de uma API REST
-de IA ainda não está implementada. Também falta disponibilizar na interface Web os fluxos
-principais de pesquisa do Googol, paginação, submissão manual de URLs e consulta de ligações;
-estas operações permanecem acessíveis através do cliente RMI.
+\section{Validação}
 
-A distribuição da Meta~1 mantém-se como anteriormente documentada: Gonçalo Lopes ficou
-responsável pelos Downloaders, pelo \emph{reliable multicast} e pelo Barrel unificado; Ivo
-Rosa ficou responsável pela Gateway, pelo \emph{failover}, pela cache, pelas estatísticas
-com callbacks, pelo cliente RMI e pela fila persistente. Como complemento ainda não
-documentado para a Meta~2, Ivo Rosa desenvolveu as integrações GitHub e de estatísticas em
-tempo real descritas neste capítulo. O restante trabalho da Meta~2 fica, em termos gerais,
-na responsabilidade de Gonçalo Lopes.
+A bateria automatizada inclui testes MVC, REST, WebSocket, integração simulada
+com OpenAI, Gemini e GitHub, bem como testes do núcleo RMI. Na execução local registada
+em 10/12/2026, os 93 testes passaram. A chamada real às APIs externas e a
+demonstração entre duas máquinas são verificações manuais separadas; não são
+inferidas a partir dos testes com mocks. A interface tem layout responsivo,
+mas não foi validada num dispositivo móvel físico. HTTPS não faz parte da
+implementação atual.

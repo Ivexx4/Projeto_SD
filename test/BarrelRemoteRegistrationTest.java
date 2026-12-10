@@ -1,4 +1,5 @@
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -30,8 +31,13 @@ class BarrelRemoteRegistrationTest extends GatewayTestSupport {
 
     @BeforeEach
     void setup() throws Exception {
-        // Configurar token para teste (o mesmo que googol.properties usa)
         System.setProperty("googol.config", "googol.properties");
+        System.setProperty("barrel.registration.token", "test-only-secret");
+    }
+
+    @AfterEach
+    void clearTestToken() {
+        System.clearProperty("barrel.registration.token");
     }
 
     @Test
@@ -49,7 +55,7 @@ class BarrelRemoteRegistrationTest extends GatewayTestSupport {
         GatewayService gateway = (GatewayService) remote.lookup(GatewayServer.GATEWAY_NAME);
 
         // 4. Registar o Barrel remotamente via Gateway.registerBarrel
-        String token = "123"; // token de googol.properties
+        String token = "test-only-secret";
         gateway.registerBarrel("3", barrel, token);
 
         // 5. Verificar que a Gateway descobriu o Barrel
@@ -114,7 +120,7 @@ class BarrelRemoteRegistrationTest extends GatewayTestSupport {
 
         BarrelServer barrel = new BarrelServer("99");
         GatewayService gateway = (GatewayService) remote.lookup(GatewayServer.GATEWAY_NAME);
-        String token = "123";
+        String token = "test-only-secret";
 
         try {
             gateway.registerBarrel("99", barrel, token);

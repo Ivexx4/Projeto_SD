@@ -6,7 +6,7 @@ Sistemas Distribuídos 2026/27 · Gonçalo Lopes (2024225777) e Ivo Rosa (202420
 
 ## 1. Visão Geral da Arquitetura
 
-O **Googol** é um motor de pesquisa totalmente distribuído, tolerante a faltas e modular, desenvolvido em **Java 17+** com recurso a **Java RMI (Remote Method Invocation)**. O sistema está organizado em pacotes coesos (`pt.uc.sd.googol.*`) e divide-se em quatro componentes principais independentes:
+O **Googol** é um motor de pesquisa totalmente distribuído, tolerante a faltas e modular, desenvolvido em **Java 25+** com recurso a **Java RMI (Remote Method Invocation)**. O sistema está organizado em pacotes coesos (`pt.uc.sd.googol.*`) e divide-se em quatro componentes principais independentes:
 
 1. **Gateway RPC/RMI** (`pt.uc.sd.googol.gateway`):
    - Ponto de entrada único e transparente para os clientes.
@@ -33,13 +33,13 @@ O **Googol** é um motor de pesquisa totalmente distribuído, tolerante a faltas
 5. **Cliente RMI** (`pt.uc.sd.googol.client`):
    - Interface de consola interativa para pesquisas paginadas (10 em 10), indexação de novos URLs, consulta de ligações e visualização de estatísticas do sistema.
 
-A documentação detalhada da arquitetura e especificações encontra-se em `report/main.tex` (compilado em `main.pdf`).
+A documentação da arquitetura e especificações encontra-se em `report/main.tex`. Sempre que o relatório for alterado, regenerar `report/main.pdf` com o Makefile em `report/`; o PDF existente pode não refletir as alterações mais recentes.
 
 ---
 
 ## 2. Requisitos de Execução
 
-- **Java Development Kit (JDK) 17 ou superior** (testado e validado com Java 23).
+- **Java Development Kit (JDK) 25 ou superior** (Java 25 é a versão LTS alvo).
 - **Apache Maven Wrapper** (`mvnw` / `mvnw.cmd`) incluído no repositório — **não é necessário instalar o Maven localmente nem configurar plugins numa IDE**.
 - A ligação à Internet é necessária apenas na primeira execução do Maven para descarregar as dependências de compilação e teste (como o *jsoup* e o *JUnit 5*).
 
@@ -73,13 +73,7 @@ Os artefatos gerados na pasta `target/` incluem:
 
 Para colocar o sistema em funcionamento na mesma máquina, abra terminais separados para cada componente na seguinte ordem:
 
-Antes de executar os componentes, compile o projeto e copie as dependências:
-
-```powershell
-.\mvnw.cmd clean package
-```
-
-### 1. Iniciar a Gateway (cria o RMI Registry no porto 1099)
+### 1. Iniciar a Gateway (Cria o RMI Registry no porto 1099)
 ```powershell
 java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.gateway.GatewayServer 1099
 ```
@@ -101,45 +95,6 @@ java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.downloader.Downloa
 java -cp "target/classes;target/dependency/*" pt.uc.sd.googol.client.GoogolClient localhost 1099
 ```
 
-### 5. Iniciar a aplicação Web com WebSocket e GitHub
-
-Se apenas precisar da aplicação Web e das estatísticas em tempo real, mantenha a Gateway,
-os Barrels e, opcionalmente, os Downloaders a correr. Em seguida, abra outro terminal
-na raiz do projeto.
-
-**Windows (PowerShell):**
-```powershell
-$env:GITHUB_CLIENT_ID = "<CLIENT_ID>"
-$env:GITHUB_CLIENT_SECRET = "<CLIENT_SECRET>"
-$env:GITHUB_REDIRECT_URI = "http://localhost:8080/oauth/github/callback"
-$env:GOOGOL_GATEWAY_HOST = "localhost"
-$env:GOOGOL_GATEWAY_PORT = "1099"
-.\mvnw.cmd spring-boot:run
-```
-
-**Linux/macOS:**
-```bash
-export GITHUB_CLIENT_ID="<CLIENT_ID>"
-export GITHUB_CLIENT_SECRET="<CLIENT_SECRET>"
-export GITHUB_REDIRECT_URI="http://localhost:8080/oauth/github/callback"
-export GOOGOL_GATEWAY_HOST="localhost"
-export GOOGOL_GATEWAY_PORT="1099"
-./mvnw spring-boot:run
-```
-
-Depois abra:
-
-- Aplicação de integrações: http://localhost:8080/integrations
-- Canal WebSocket: `ws://localhost:8080/ws/stats`
-
-O registo OAuth pode ser criado em
-https://github.com/settings/developers, escolhendo como Authorization callback URL
-`http://localhost:8080/oauth/github/callback`.
-
-`GITHUB_*` são opcionais se não se pretender utilizar a integração GitHub. A aplicação Web
-ainda pode ser iniciada sem credenciais, mas o botão de ligação ao GitHub fica indisponível.
-Para terminar a aplicação Web ou qualquer componente Java em execução, use `Ctrl+C`.
-
 ---
 
 ## 5. Execução em Duas Máquinas (Registo Remoto de Barrels)
@@ -151,7 +106,7 @@ O `BarrelServer` agora suporta registo remoto via Gateway quando o RMI Registry 
 Certifique-se de que o ficheiro `googol.properties` contém o token de registo e as réplicas autorizadas:
 
 ```properties
-barrel.registration.token=123
+barrel.registration.token=<segredo aleatório partilhado apenas pelas máquinas autorizadas>
 barrel.replicas=1,2,3
 ```
 
@@ -239,71 +194,44 @@ O comportamento do sistema é totalmente configurável através de `googol.prope
 
 ---
 
-## 6. Meta 2: estado da implementação
+## 6. Módulo Web (Meta 2)
 
-O módulo Web usa Spring Boot e comunica com o sistema existente através da Gateway RMI.
-Atualmente estão implementadas a integração de pesquisa/indexação no GitHub com OAuth 2.0
-e a transmissão de estatísticas em tempo real:
-
-- A aplicação Web subscreve o callback RMI de estatísticas da Gateway e transmite alterações
-  aos browsers em `/ws/stats`. Uma nova ligação recebe o snapshot atual; não há polling.
-- A página `/integrations` permite ligar uma conta GitHub, procurar código e pedir à Gateway
-  a indexação de até cinco URLs devolvidos pelo endpoint `/search/code`.
-- A integração GitHub usa OAuth 2.0 com estado de sessão e as credenciais ficam em variáveis
-  de ambiente, não no repositório.
-
-Ainda não estão implementadas a análise contextual com um serviço de IA por REST nem uma
-interface Web completa para pesquisa Googol, submissão manual de URLs, paginação e consulta
-de ligações. A pesquisa e essas operações continuam disponíveis através do cliente RMI.
-
-### Executar a integração Web
-
-1. Criar uma **GitHub OAuth App** e definir o callback para
-   `http://localhost:8080/oauth/github/callback`.
-2. Definir as credenciais no ambiente (não as guardar no repositório):
-   ```powershell
-   $env:GITHUB_CLIENT_ID = "..."
-   $env:GITHUB_CLIENT_SECRET = "..."
-   $env:GITHUB_REDIRECT_URI = "http://localhost:8080/oauth/github/callback"
-   ```
-3. Iniciar a Gateway RMI e os restantes componentes como descrito acima.
-4. Iniciar a aplicação Web:
-   ```powershell
-   .\mvnw.cmd spring-boot:run
-   ```
-5. Abrir `http://localhost:8080/integrations`, autorizar no GitHub e experimentar a pesquisa.
-
-Por omissão, a aplicação Web liga-se à Gateway em `localhost:1099`. Para outra máquina,
-configurar `GOOGOL_GATEWAY_HOST` e `GOOGOL_GATEWAY_PORT`. O host da aplicação Web também
-tem de ser alcançável pela Gateway para o callback RMI; em execução distribuída, definir
-`-Djava.rmi.server.hostname=<IP_DA_MAQUINA_WEB>` no arranque da aplicação Web.
-
-### Distribuição do trabalho
-
-Mantém-se a distribuição já documentada para a Meta 1: Gonçalo Lopes desenvolveu os
-Downloaders, o reliable multicast e o Barrel unificado; Ivo Rosa desenvolveu a Gateway,
-o failover, a cache, as estatísticas com callbacks, o cliente RMI e a fila persistente.
-Como complemento relativo à Meta 2:
-
-- **Ivo Rosa:** integração com o GitHub (OAuth 2.0, pesquisa de código e pedido de indexação)
-  e integração das estatísticas em tempo real entre callbacks RMI, WebSocket e browser.
-- **Gonçalo Lopes:** restante trabalho da Meta 2 e requisitos gerais da aplicação, em termos
-  gerais.
-
-## 7. Testes Automatizados (JUnit 5)
-
-O projeto possui uma bateria de testes automatizados que cobre os requisitos funcionais,
-tolerância a faltas, persistência, extras e integrações. Na execução registada em
-3 de dezembro de 2026, os 81 testes passaram:
+O módulo Spring Boot oferece uma interface Thymeleaf e uma API REST sobre a Gateway RMI. Inicie primeiro a Gateway, os Barrels e os Downloaders conforme a secção 4; depois, num terminal com JDK 25:
 
 ```powershell
-.\mvnw.cmd test
+.\mvnw.cmd spring-boot:run
 ```
 
-A cobertura de testes inclui validações para:
-- Conectividade e failover RMI (`GatewayFailoverTest`, `GatewayLoadBalancingTest`).
-- Indexação e persistência da fila (`UrlQueueTest`, `CleanStateTest`).
-- Sincronização por snapshots e multicast (`BarrelSyncTest`, `ReplicationTest`).
-- Filtro de Bloom nos downloaders (`DownloaderBloomFilterTest`).
-- Pesquisa avançada e ranking composto (`AdvancedSearchTest`).
-- Pesquisa GitHub autenticada e envio de atualizações WebSocket.
+Abra `http://localhost:8080`. O módulo permite submeter URLs para indexação, pesquisar com paginação de 10 resultados, consultar ligações recebidas e observar estatísticas via WebSocket (`/ws/stats`). A Gateway é configurável por `GOOGOL_GATEWAY_HOST` e `GOOGOL_GATEWAY_PORT`.
+
+Endpoints JSON:
+
+| Método | Caminho | Função |
+|---|---|---|
+| `GET` | `/api/search?query=...&page=0` | Pesquisar |
+| `POST` | `/api/index` | Submeter `{"url":"https://..."}` para indexação |
+| `GET` | `/api/links?url=...` | Consultar ligações recebidas |
+| `GET` | `/api/stats` | Obter estatísticas |
+| `POST` | `/api/ai/summary` | Resumir a página atual de resultados |
+| `POST` | `/api/github/index` | Pesquisar ficheiros no GitHub e enviá-los para indexação |
+
+O resumo manual usa a OpenAI Responses API (`POST /api/ai/summary`). Configure `OPENAI_API_KEY` no ambiente do servidor; a chave nunca é enviada ao browser nem deve ser guardada no repositório. `OPENAI_MODEL` e `OPENAI_BASE_URL` podem substituir os valores por omissão.
+
+A página `/search` também apresenta uma análise contextualizada automática com a API REST do Gemini. Configure `GEMINI_API_KEY` no ambiente do servidor. A integração usa `java.net.http.HttpClient` e Jackson, sem SDK Gemini; `GEMINI_API_ENDPOINT` pode substituir o endpoint por omissão. Sem chave ou em caso de falha/timeout, a página apresenta uma mensagem amigável.
+
+Para pesquisar e indexar ficheiros de código no GitHub, configure `GITHUB_TOKEN`. O endpoint
+`POST /api/github/index` aceita `{"query":"termos","repository":"owner/repository"}`; o campo
+`repository` é opcional.
+
+O indexador remove palavras vazias em português, inglês, espanhol e francês antes de guardar
+os termos no índice e antes de executar uma pesquisa.
+
+## 7. Testes Automatizados
+
+Execute a compilação e a bateria completa (**93 testes**, na configuração atual) com:
+
+```powershell
+.\mvnw.cmd clean verify
+```
+
+Os testes cobrem o backend RMI, os fluxos MVC/Thymeleaf, os endpoints REST, a publicação de estatísticas por WebSocket e integrações OpenAI/Gemini através de servidores HTTP simulados. Os testes de IA não precisam de chaves reais nem fazem pedidos pagos.

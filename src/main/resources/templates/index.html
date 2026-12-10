@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Googol Web</title>
+    <link rel="stylesheet" th:href="@{/styles.css}">
+</head>
+<body>
+<main class="container">
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">Motor de pesquisa distribuído</p>
+            <h1>Googol</h1>
+        </div>
+        <span class="status" th:classappend="${connected} ? 'status-online' : 'status-offline'"
+              th:text="${connected} ? 'Gateway ligada' : 'Gateway desligada'">Gateway</span>
+    </header>
+
+    <p class="notice success" th:if="${message}" th:text="${message}"></p>
+    <p class="notice error" th:if="${error}" th:text="${error}"></p>
+
+    <section class="panel">
+        <h2>Pesquisar páginas</h2>
+        <form action="/search" method="get" class="inline-form">
+            <label class="sr-only" for="query">Termos de pesquisa</label>
+            <input id="query" name="query" type="search" maxlength="200"
+                   placeholder="Ex.: sistemas distribuídos" required>
+            <button type="submit">Pesquisar</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>Adicionar URL à fila de indexação</h2>
+        <form action="/index" method="post" class="inline-form">
+            <label class="sr-only" for="url">URL</label>
+            <input id="url" name="url" type="url" placeholder="https://exemplo.pt/pagina" required>
+            <button type="submit">Indexar</button>
+        </form>
+        <p class="muted">O URL será processado pelos Downloaders assim que possível.</p>
+    </section>
+
+    <section class="panel">
+        <h2>Pesquisar e indexar ficheiros no GitHub</h2>
+        <form action="/github/index" method="post" class="inline-form">
+            <label class="sr-only" for="github-query">Termos no GitHub</label>
+            <input id="github-query" name="query" type="search" maxlength="200"
+                   placeholder="Ex.: distributed systems" required>
+            <label class="sr-only" for="github-repository">Repositório opcional</label>
+            <input id="github-repository" name="repository"
+                   placeholder="owner/repository (opcional)">
+            <button type="submit">Pesquisar no GitHub</button>
+        </form>
+        <p class="muted">Os ficheiros encontrados são enviados para a fila RMI do Googol.</p>
+    </section>
+
+    <section class="panel">
+        <div class="section-heading">
+            <h2>Estatísticas do sistema</h2>
+            <span id="stats-connection" class="muted">A ligar ao canal em tempo real…</span>
+        </div>
+        <h3>Pesquisas frequentes</h3>
+        <ol id="top-queries" class="stats-list">
+            <li class="muted">A aguardar estatísticas da Gateway.</li>
+        </ol>
+        <h3>Barrels ativos</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr><th>Barrel</th><th>Páginas</th><th>Tempo médio (décimas de segundo)</th></tr>
+                </thead>
+                <tbody id="barrel-stats">
+                <tr><td colspan="3" class="muted">A aguardar estatísticas da Gateway.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<script th:src="@{/stats.js}" defer></script>
+</body>
+</html>

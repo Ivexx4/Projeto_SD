@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="'Pesquisa: ' + ${query} + ' | Googol'">Pesquisa | Googol</title>
+    <link rel="stylesheet" th:href="@{/styles.css}">
+</head>
+<body>
+<main class="container">
+    <header class="page-header">
+        <div>
+            <p class="eyebrow">Googol Web</p>
+            <h1>Resultados da pesquisa</h1>
+        </div>
+        <a class="button secondary" th:href="@{/}">Início</a>
+    </header>
+
+    <form action="/search" method="get" class="inline-form search-form">
+        <label class="sr-only" for="query">Termos de pesquisa</label>
+        <input id="query" name="query" type="search" maxlength="200" th:value="${query}" required>
+        <button type="submit">Pesquisar</button>
+    </form>
+
+    <section class="panel" aria-labelledby="analysis-heading">
+        <h2 id="analysis-heading">Análise contextualizada com Gemini</h2>
+        <p class="summary-output" th:text="${analysis}">A análise dos resultados aparecerá aqui.</p>
+        <p class="muted">Análise automática baseada nos títulos e citações dos resultados desta página.</p>
+    </section>
+
+    <section class="panel">
+        <div class="section-heading">
+            <h2 th:text="${results.totalResults} + ' resultado(s) para “' + ${query} + '”'">Resultados</h2>
+            <span class="muted" th:text="'Página ' + (${results.page} + 1) + ' de ' + ${results.totalPages}">Página</span>
+        </div>
+
+        <p th:if="${#lists.isEmpty(results.results)}" class="muted">Não foram encontradas páginas.</p>
+
+        <article class="result" th:each="result : ${results.results}">
+            <h3 th:text="${result.title}">Título da página</h3>
+            <a class="result-url" th:href="${result.url}" th:text="${result.url}">https://exemplo.pt</a>
+            <p th:text="${result.citation}">Excerto da página</p>
+            <p class="muted" th:text="${result.incomingLinks} + ' ligação(ões) recebida(s)'">Ligações recebidas</p>
+            <a th:href="@{/links(url=${result.url})}">Ver páginas que apontam para este resultado</a>
+        </article>
+
+        <nav class="pagination" aria-label="Paginação" th:if="${results.totalPages > 1}">
+            <a th:if="${results.hasPrevious()}"
+               th:href="@{/search(query=${query},page=${results.page - 1})}">Anterior</a>
+            <span th:text="'Página ' + (${results.page} + 1) + ' / ' + ${results.totalPages}">Página</span>
+            <a th:if="${results.hasNext()}"
+               th:href="@{/search(query=${query},page=${results.page + 1})}">Seguinte</a>
+        </nav>
+    </section>
+
+    <section class="panel" th:if="${!#lists.isEmpty(results.results)}">
+        <h2>Resumo com OpenAI</h2>
+        <p class="muted">Os títulos e excertos desta página serão enviados à API OpenAI para gerar o resumo.</p>
+        <button id="summary-button" type="button"
+                th:attr="data-query=${query},data-page=${results.page}">Resumir estes resultados</button>
+        <p id="summary-status" class="notice" role="status" hidden></p>
+        <div id="summary-output" class="summary-output" hidden></div>
+    </section>
+</main>
+<script th:src="@{/summary.js}" defer></script>
+</body>
+</html>
