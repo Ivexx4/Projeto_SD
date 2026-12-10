@@ -14,6 +14,10 @@ import java.rmi.server.UnicastRemoteObject;
 import java.util.Collections;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
 import java.rmi.NotBoundException;
 import java.rmi.registry.LocateRegistry;
 import java.rmi.AccessException;
@@ -151,32 +155,67 @@ public class BarrelServer extends UnicastRemoteObject implements Barrel {
     public String getBarrelId() { return barrelId; }
 
     /**
-     * Sincronização automática ao arrancar: funde o conteúdo de outra réplica viva
-     * com o conteúdo local (se existir), preservando as versões locais de cada página.
+     * Sincronização automática ao arrancar: importa páginas das réplicas vivas e
+     * envia-lhes as páginas locais que ainda não possuem.
      *
      * @param registry Registry RMI onde procurar réplicas
-     * @return true se fundiu dados de outra réplica, false caso contrário
+     * @return true se contactou pelo menos uma réplica, false caso contrário
      */
-    public boolean syncFromExistingBarrel(Registry registry) {
+    public boolean syncWithExistingBarrels(Registry registry) {
         if (registry == null) return false;
+
+        Map<String, Barrel> peers = new LinkedHashMap<>();
+        Map<String, Set<String>> peerPageUrls = new LinkedHashMap<>();
         try {
             for (String name : registry.list()) {
                 if (name != null && name.startsWith(NAME_PREFIX) && !name.equals(NAME_PREFIX + barrelId)) {
                     try {
                         Barrel source = (Barrel) registry.lookup(name);
                         BarrelSnapshot snap = source.getSnapshot();
-                        if (snap != null && snap.getPageCount() > 0) {
-                            index.mergeSnapshot(snap);
-                            System.out.println("Barrel " + barrelId + " fundiu dados da réplica " + name + ".");
-                            return true;
+                        if (snap == null) {
+                            System.err.println("Aviso: snapshot nulo recebido de " + name + ".");
+                            continue;
                         }
-                    } catch (RemoteException | NotBoundException ignored) {}
+
+                        peers.put(name, source);
+                        Map<String, String[]> pages = snap.getPages();
+                        peerPageUrls.put(name, pages == null ? Collections.emptySet() : new HashSet<>(pages.keySet()));
+                        int sizeBeforeMerge = index.size();
+                        if (snap.getPageCount() > 0) {
+                            index.mergeSnapshot(snap);
+                        }
+                        int imported = index.size() - sizeBeforeMerge;
+                        System.out.println("Barrel " + barrelId + " importou " + imported
+                                + " páginas de " + name + ".");
+                    } catch (RemoteException | NotBoundException e) {
+                        System.err.println("Aviso: não foi possível sincronizar com " + name + ": " + e.getMessage());
+                    }
                 }
             }
         } catch (RemoteException e) {
             System.err.println("Erro na sincronização: " + e.getMessage());
+            return false;
         }
-        return false;
+
+        List<PageData> localPages = index.getAllPages();
+        for (Map.Entry<String, Barrel> peer : peers.entrySet()) {
+            Set<String> knownUrls = peerPageUrls.get(peer.getKey());
+            int exported = 0;
+            try {
+                for (PageData page : localPages) {
+                    if (!knownUrls.contains(page.url())) {
+                        peer.getValue().deliver(page);
+                        exported++;
+                    }
+                }
+                System.out.println("Barrel " + barrelId + " exportou " + exported
+                        + " páginas para " + peer.getKey() + ".");
+            } catch (RemoteException e) {
+                System.err.println("Aviso: falha ao exportar páginas para " + peer.getKey()
+                        + " após " + exported + " entregas: " + e.getMessage());
+            }
+        }
+        return !peers.isEmpty();
     }
 
     /**
@@ -227,9 +266,9 @@ public class BarrelServer extends UnicastRemoteObject implements Barrel {
             // Iniciar persistência e carregar estado
             server.start();
 
-            // Sincronização sempre com um par vivo (merge) ANTES de registar
-            if (server.syncFromExistingBarrel(registry)) {
-                System.out.println("Barrel " + id + " sincronizado com sucesso.");
+            // Sincronização bidirecional antes do registo
+            if (server.syncWithExistingBarrels(registry)) {
+                System.out.println("Barrel " + id + " sincronizado nos dois sentidos.");
             } else {
                 System.out.println("Barrel " + id + " não encontrou par para sincronização ou já está atualizado.");
             }

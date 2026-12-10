@@ -225,7 +225,7 @@ class BarrelPersistenceTest {
     }
 
     @Test
-    @DisplayName("Persistência: sincronização funde dados mesmo se já houver locais")
+    @DisplayName("Persistência: sincronização troca dados nos dois sentidos")
     void testSyncMergesWithLocalData() throws Exception {
         // Barrel 1 com dados
         BarrelServer server1 = startBarrel("6", registry);
@@ -240,9 +240,10 @@ class BarrelPersistenceTest {
                 List.of("googol"), List.of());
         server2.deliver(p2);
 
-        // Sincroniza do Barrel 1
-        assertTrue(server2.syncFromExistingBarrel(registry));
+        // Sincroniza dos dois sentidos com o Barrel 1
+        assertTrue(server2.syncWithExistingBarrels(registry));
         assertEquals(2, server2.getIndexSize(), "Barrel 2 deve ter a sua página + a sincronizada");
+        assertEquals(2, server1.getIndexSize(), "Barrel 1 também deve receber a página local do Barrel 2");
 
         stopBarrel(server2, "7", registry);
         stopBarrel(server1, "6", registry);

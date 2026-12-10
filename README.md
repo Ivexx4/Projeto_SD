@@ -17,7 +17,7 @@ O **Googol** é um motor de pesquisa totalmente distribuído, tolerante a faltas
 2. **Storage Barrels** (`pt.uc.sd.googol.barrel`):
    - Réplicas unificadas em memória que mantêm o índice invertido, metadados das páginas, grafos de hiperligações de saída (*out-links*) e de entrada (*in-links*).
    - Suportam **pesquisa avançada (Extra 3)** com ranking composto (que combina autoridade por *in-links*, bónus por ocorrência no título e densidade de termos) e suporte a operadores de exclusão (`-termo`).
-   - Sincronização automática de novos Barrels através de snapshots transmitidos por multicast fiável.
+   - Sincronização automática bidirecional no arranque: cada Barrel importa as páginas em falta das réplicas ativas e envia-lhes as suas páginas em falta antes de começar a receber multicast.
 
 3. **Downloaders** (`pt.uc.sd.googol.downloader`):
    - Rastejadores concorrentes (*multi-threaded*) baseados em **jsoup** para extração de conteúdo e descoberta recursiva de hiperligações.
@@ -26,7 +26,7 @@ O **Googol** é um motor de pesquisa totalmente distribuído, tolerante a faltas
 4. **Storage Barrels – Persistência (Obrigatório M1)**:
    - Os Barrels guardam o seu estado (índice invertido, metadados, grafos de ligações) num ficheiro `data/barrel_<id>.dat` ao arrancar, periodicamente e no encerramento.
    - A escrita é atómica (ficheiro temporário + `rename` atómico) para evitar corrupção em falhas de energia/processo.
-   - Ao arrancar, o Barrel carrega o snapshot persistido **antes** de tentar sincronizar com outros Barrels; a sincronização só ocorre se o índice estiver vazio após o carregamento.
+   - Ao arrancar, o Barrel carrega o snapshot persistido **antes** de sincronizar nos dois sentidos com os Barrels ativos; a sincronização funde páginas sem apagar dados existentes.
    - Ficheiros em falta ou corrompidos são tratados graciosamente (aviso + início vazio).
    - Configuração via `googol.properties`: `barrel.data.dir` (diretório) e `barrel.persist.interval.ms` (intervalo, 0 = desativado).
 
@@ -202,7 +202,7 @@ O módulo Spring Boot oferece uma interface Thymeleaf e uma API REST sobre a Gat
 .\mvnw.cmd spring-boot:run
 ```
 
-Abra `http://localhost:8080`. O módulo permite submeter URLs para indexação, pesquisar com paginação de 10 resultados, consultar ligações recebidas e observar estatísticas via WebSocket (`/ws/stats`). A Gateway é configurável por `GOOGOL_GATEWAY_HOST` e `GOOGOL_GATEWAY_PORT`.
+Abra `http://localhost:8080`. O módulo permite submeter URLs para indexação, pesquisar com paginação de 10 resultados, consultar ligações recebidas e observar estatísticas via WebSocket (`/ws/stats`). A Gateway é configurável por `GOOGOL_GATEWAY_HOST` e `GOOGOL_GATEWAY_PORT`. As operações RMI têm timeout de 2 segundos. A Web tenta novamente ligar à Gateway a cada 5 segundos e publica as estatísticas no WebSocket; assim, os valores atualizam-se automaticamente quando a Gateway regressa, sem depender de callbacks RMI de entrada na Máquina 2.
 
 Endpoints JSON:
 
@@ -297,7 +297,7 @@ os termos no índice e antes de executar uma pesquisa.
 
 ## 7. Testes Automatizados
 
-Execute a compilação e a bateria completa (**102 testes**, na configuração atual) com:
+Execute a compilação e a bateria completa (**103 testes**, na configuração atual) com:
 
 ```powershell
 .\mvnw.cmd clean verify

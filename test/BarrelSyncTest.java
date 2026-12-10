@@ -1,7 +1,11 @@
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import pt.uc.sd.googol.client.SearchPage;
 import pt.uc.sd.googol.downloader.PageData;
+
+import java.nio.file.Path;
+import java.rmi.server.UnicastRemoteObject;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -15,8 +19,8 @@ import pt.uc.sd.googol.barrel.BarrelServer;
  * Cobrem o ponto da checklist «Novo barrel sincroniza-se com os existentes»
  * e a recuperação de estado de um Barrel que arranca vazio depois de uma avaria.
  * O cenário usa o mesmo RMI Registry isolado dos restantes testes: o Barrel existente
- * recebe dados sintéticos e o novo Barrel copia o índice via
- * {@link BarrelServer#syncFromExistingBarrel(java.rmi.registry.Registry)}.
+ * recebe dados sintéticos e o novo Barrel troca páginas nos dois sentidos via
+ * {@link BarrelServer#syncWithExistingBarrels(java.rmi.registry.Registry)}.
  */
 class BarrelSyncTest extends GatewayTestSupport {
 
@@ -28,7 +32,7 @@ class BarrelSyncTest extends GatewayTestSupport {
         BarrelServer origem = startBarrel("1", 25, TERM);
         BarrelServer novo = startBarrel("2", 0, "irrelevante");
 
-        assertTrue(novo.syncFromExistingBarrel(registry),
+        assertTrue(novo.syncWithExistingBarrels(registry),
                 "O novo Barrel deve sincronizar a partir da réplica 1");
 
         assertEquals(origem.getIndex().size(), novo.getIndex().size(),
@@ -54,7 +58,7 @@ class BarrelSyncTest extends GatewayTestSupport {
         BarrelServer reiniciado = startBarrel("2", 0, "irrelevante");
         assertEquals(0, reiniciado.getIndex().size(), "O Barrel reiniciado começa vazio");
 
-        assertTrue(reiniciado.syncFromExistingBarrel(registry),
+        assertTrue(reiniciado.syncWithExistingBarrels(registry),
                 "O Barrel reiniciado deve recuperar o estado da réplica 1");
         assertEquals(12, reiniciado.getIndex().size(),
                 "O índice recuperado deve ter as 12 páginas da réplica sobrevivente");
@@ -67,7 +71,7 @@ class BarrelSyncTest extends GatewayTestSupport {
     void semReplicaDeOrigemNaoSincroniza() throws Exception {
         BarrelServer unico = startBarrel("1", 0, "irrelevante");
 
-        assertFalse(unico.syncFromExistingBarrel(registry),
+        assertFalse(unico.syncWithExistingBarrels(registry),
                 "Sem outra réplica não há nada para sincronizar");
         assertEquals(0, unico.getIndex().size(), "O índice continua vazio");
     }
@@ -86,33 +90,57 @@ class BarrelSyncTest extends GatewayTestSupport {
                     java.util.List.of()));
         }
 
-        assertTrue(local.syncFromExistingBarrel(registry),
-                "O Barrel deve sincronizar mesmo já tendo páginas");
+        assertTrue(local.syncWithExistingBarrels(registry),
+                "O Barrel deve sincronizar em ambos os sentidos mesmo já tendo páginas");
         assertEquals(13, local.getIndexSize(),
                 "O conteúdo local e remoto devem ser fundidos");
+        assertEquals(13, origem.getIndexSize(),
+                "As páginas locais também devem ser enviadas à réplica existente");
+        assertEquals(local.getIndex().search(new String[]{"outro"}),
+                origem.getIndex().search(new String[]{"outro"}),
+                "A réplica existente deve receber as páginas locais");
     }
 
     @Test
     @DisplayName("Páginas entregues durante o arranque (antes do registo) não são perdidas")
-    void deliverDuranteArranqueNaoSePerde() throws Exception {
-        // Barrel 1 já existe
-        startBarrel("1", 5, TERM);
+    void deliverDuranteArranqueNaoSePerde(@TempDir Path tempDir) throws Exception {
+        String originalDataDir = System.getProperty("barrel.data.dir");
+        String originalPersistInterval = System.getProperty("barrel.persist.interval.ms");
+        System.setProperty("barrel.data.dir", tempDir.toString());
+        System.setProperty("barrel.persist.interval.ms", "0");
 
-        // Barrel 2 arranca, mas ainda não chamamos o sync/register
         BarrelServer barrel2 = new BarrelServer("2");
-        barrel2.start();
+        try {
+            // Barrel 1 já existe
+            BarrelServer origem = startBarrel("1", 5, TERM);
 
-        // Simulamos entrega RMI direta antes de ele estar no Registry
-        pt.uc.sd.googol.downloader.PageData p = new pt.uc.sd.googol.downloader.PageData(
-                "https://new.com", "New", "Desc", java.util.List.of("new"), java.util.List.of());
-        barrel2.deliver(p);
+            // Barrel 2 arranca, mas ainda não chamamos o sync/register
+            barrel2.start();
 
-        // Agora sincroniza com o 1
-        barrel2.syncFromExistingBarrel(registry);
+            // Simulamos entrega RMI direta antes de ele estar no Registry
+            pt.uc.sd.googol.downloader.PageData p = new pt.uc.sd.googol.downloader.PageData(
+                    "https://new.com", "New", "Desc", java.util.List.of("new"), java.util.List.of());
+            barrel2.deliver(p);
 
-        // Deve ter as 5 do 1 + a que recebeu via deliver
-        assertEquals(6, barrel2.getIndexSize(), "Deve ter as páginas sincronizadas + a recebida via deliver");
-        assertTrue(barrel2.getIndex().search(new String[]{"new"}).size() > 0);
+            // Agora sincroniza com o 1
+            barrel2.syncWithExistingBarrels(registry);
+
+            assertEquals(6, barrel2.getIndexSize(), "Deve ter as páginas sincronizadas + a recebida via deliver");
+            assertEquals(6, origem.getIndexSize(),
+                    "A página local também deve ser enviada à réplica existente");
+            assertTrue(barrel2.getIndex().search(new String[]{"new"}).size() > 0);
+        } finally {
+            try {
+                barrel2.stop();
+            } finally {
+                try {
+                    UnicastRemoteObject.unexportObject(barrel2, true);
+                } finally {
+                    restoreSystemProperty("barrel.data.dir", originalDataDir);
+                    restoreSystemProperty("barrel.persist.interval.ms", originalPersistInterval);
+                }
+            }
+        }
     }
 
     @Test
@@ -120,7 +148,7 @@ class BarrelSyncTest extends GatewayTestSupport {
     void gatewayPesquisaNoBarrelSincronizado() throws Exception {
         startBarrel("1", 25, TERM);
         BarrelServer novo = startBarrel("2", 0, "irrelevante");
-        assertTrue(novo.syncFromExistingBarrel(registry), "A réplica 2 deve ficar sincronizada");
+        assertTrue(novo.syncWithExistingBarrels(registry), "A réplica 2 deve ficar sincronizada");
 
         startGateway();
 
@@ -136,9 +164,14 @@ class BarrelSyncTest extends GatewayTestSupport {
     @DisplayName("Um Registry nulo é tratado como ausência de réplicas")
     void registryNuloNaoFalha() throws Exception {
         BarrelServer barrel = startBarrel("1", 2, TERM);
-        assertFalse(barrel.syncFromExistingBarrel(null),
+        assertFalse(barrel.syncWithExistingBarrels(null),
                 "Sem Registry não há sincronização possível");
         assertEquals(2, barrel.getIndex().size(), "O índice local permanece intacto");
+    }
+
+    private static void restoreSystemProperty(String name, String value) {
+        if (value == null) System.clearProperty(name);
+        else System.setProperty(name, value);
     }
 }
 
