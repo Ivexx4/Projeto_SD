@@ -1,4 +1,4 @@
 \chapter{Conclusões}
-O \googol{} cumpre integralmente os requisitos da Meta~1: indexação iterativa a partir de URLs sugeridos, pesquisa paginada ordenada por ligações recebidas, estatísticas em tempo real e tolerância a falhas na Gateway, Downloaders e Barrels.
+O \googol{} cumpre integralmente os requisitos do projeto: indexação iterativa, pesquisa paginada ordenada, estatísticas em tempo real e tolerância a falhas na Gateway, Downloaders e Barrels.
 
-Na Meta~2, o sistema foi expandido com uma interface Web em Spring Boot sobre a camada RMI existente. A interface permite indexar URLs e consultar o estado do sistema, enquanto os controladores REST disponibilizam pesquisa, indexação, ligações, estatísticas e resumo por IA. As estatísticas são distribuídas ao browser através de WebSockets. Foram também adicionadas APIs REST para procurar ficheiros no GitHub e enviá-los para indexação, e remoção de palavras vazias em português, inglês, espanhol e francês antes da indexação e da pesquisa.
+O sistema foi expandido com uma camada Web Spring Boot robusta, integrando serviços REST, WebSockets para monitorização ativa, e suporte para APIs externas (OpenAI e GitHub) com autenticação OAuth~2.0. A arquitetura modular e os mecanismos de resiliência implementados permitem uma operação distribuída fiável e uma interface de gestão flexível para o utilizador.

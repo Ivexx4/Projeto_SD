@@ -166,6 +166,28 @@ public class ReliableMulticast implements AutoCloseable {
     }
 
     /**
+     * Envia uma página a todas as réplicas em paralelo <b>sem bloquear</b> o emissor:
+     * a entrega corre no pool de background; as réplicas que falharem ficam com a página
+     * na fila de pendentes e a tarefa de retransmissão ({@link #retryPending}) garante a
+     * entrega seguinte. Serve o Downloader, que não deve parar o crawling a aguardar
+     * os Barrels — a robustez (at-least-once) mantém-se via pendentes + retransmissão.
+     *
+     * @param page página a difundir
+     */
+    public void sendNonBlocking(PageData page) {
+        refreshReplicas();
+        for (String id : new ArrayList<>(replicaIds)) {
+            parallelDeliverer.submit(() -> {
+                if (tryDeliver(id, page)) {
+                    pending.get(id).remove(page.url());
+                } else {
+                    pending.get(id).put(page.url(), page);
+                }
+            });
+        }
+    }
+
+    /**
      * Devolve o número total de páginas ainda por entregar (somando todas as réplicas).
      *
      * @return número de entregas pendentes

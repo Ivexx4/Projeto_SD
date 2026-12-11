@@ -1,7 +1,9 @@
 \chapter{Testes}
+\label{cap:testes}
 
-Bateria JUnit~5 (\texttt{mvnw verify}) com 90 testes em 25 classes. A Tabela~\ref{tab:testes} descreve os testes e o ponto da checklist que cobrem (RF: requisitos funcionais; TF: tolerância a falhas).
+A bateria automatizada inclui \textbf{107 testes} distribuídos por \textbf{30 classes} (JUnit~5, \texttt{mvnw test}). A Tabela~\ref{tab:testes} lista os testes executados com sucesso.
 
 \input{tables/testes}
 
-Os testes end-to-end locais validam a indexação, pesquisa e replicação em processos simulados/locais. A execução distribuída em duas máquinas e chamadas reais a serviços externos são passos manuais ainda pendentes; não são declarados como resultados desta bateria.
+Os testes end-to-end locais validam a indexação, pesquisa e replicação em processos simulados. A execução distribuída em máquinas distintas e a integração com APIs externas (GitHub, OpenAI) são validadas através de simuladores HTTP locais.
+

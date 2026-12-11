@@ -1,0 +1,31 @@
+\chapter{Interface Web e Integrações}
+\label{cap:web}
+
+O \googol{} incorpora uma camada Web em Spring Boot que estende as capacidades do motor distribuído. A aplicação serve páginas Thymeleaf e expõe serviços REST, integrando-se com a Gateway através de um adaptador RMI.
+
+\section{Arquitetura Web}
+
+A aplicação Spring Boot (\texttt{WebApplication}) encapsula o cliente RMI. O adaptador \texttt{RmiGatewayClient} gere a ligação persistente à Gateway, incluindo mecanismos de \emph{failover} e reconexão automática (`@Scheduled` a cada 5~s) para garantir a resiliência perante falhas remotas.
+
+\section{Serviços REST e Interface}
+
+A interface permite interagir com o motor de pesquisa: submeter URLs para indexação, pesquisar termos, consultar ligações recebidas e monitorizar o estado do sistema. O controlador \texttt{WebApiController} expõe os serviços:
+
+\begin{itemize}
+    \item \texttt{GET /api/search}: pesquisa paginada;
+    \item \texttt{POST /api/index}: submissão de URLs à fila distribuída;
+    \item \texttt{GET /api/links}: consulta de \emph{in-links};
+    \item \texttt{GET /api/stats}: estado atual do sistema;
+    \item \texttt{POST /api/ai/summary}: resumo de resultados por IA;
+    \item \texttt{POST /api/github/index}: pesquisa e indexação de código GitHub.
+\end{itemize}
+
+As chaves de serviços externos (\texttt{OPENAI\_API\_KEY}, \texttt{GITHUB\_TOKEN}) são injetadas via variáveis de ambiente, garantindo a segurança das credenciais. Os testes unitários utilizam servidores HTTP locais para simular estas APIs.
+
+\section{Atualizações em Tempo Real}
+
+Através de \emph{callbacks} RMI da Gateway, a camada Web recebe notificações de alteração de estado. O \texttt{StatsWebSocketHandler} publica estas atualizações no endpoint \texttt{/ws/stats}, permitindo que o front-end exiba, em tempo real, o \emph{top} 10 de pesquisas, o estado dos Barrels e o desempenho do sistema.
+
+\section{Autenticação e GitHub}
+
+A integração com o GitHub utiliza OAuth~2.0 (*authorization code flow*). O \texttt{GithubOAuthController} gere o ciclo de vida da sessão: geração de \emph{state} seguro (anti-CSRF), troca de código por \emph{access token} e rotação de ID de sessão (anti-fixação). Os URLs encontrados na pesquisa de código são submetidos diretamente à fila da Gateway.

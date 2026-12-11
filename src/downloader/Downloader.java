@@ -163,7 +163,9 @@ public class Downloader implements Runnable {
                         if (l != null && !l.equals(url)) links.add(l);
                     }
 
-                    multicast.send(new PageData(url, title, citation, new ArrayList<>(words), new ArrayList<>(links)));
+                    multicast.sendNonBlocking(new PageData(url, title, citation, new ArrayList<>(words), new ArrayList<>(links)));
+                    // sendNonBlocking: a entrega aos Barrels corre em background (pendentes +
+                    // retransmissão a 2 s); o crawler não espera os Barrels para prosseguir.
                     enqueueNew(url, links);
                     System.out.printf("[Downloader] %s (%d palavras, %d links)%n", url, words.size(), links.size());
                     success = true;
