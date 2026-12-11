@@ -216,7 +216,6 @@ Endpoints JSON:
 | `GET` | `/api/stats` | Obter estatísticas |
 | `WebSocket` | `/ws/stats` e `/ws/integrations/stats` | Publicar estatísticas em tempo real nas páginas |
 | `POST` | `/api/ai/summary` | Resumir a página atual de resultados |
-| `POST` | `/api/github/index` | Pesquisar ficheiros no GitHub com `GITHUB_TOKEN` (fluxo legado) |
 | `POST` | `/api/github/search-and-index` | Pesquisar código autenticado via OAuth e enviar os ficheiros encontrados para indexação |
 | `GET` | `/integrations` | Abrir a página de integrações e estatísticas |
 
@@ -289,9 +288,9 @@ Na demonstração em duas máquinas, define estas variáveis no computador onde 
 Se o browser abrir a Web a partir de outra máquina, usa no callback um endereço acessível
 por esse browser e regista exatamente o mesmo endereço na OAuth App.
 
-O fluxo antigo `POST /api/github/index` continua disponível com `GITHUB_TOKEN`; aceita
-`{"query":"termos","repository":"owner/repository"}`, sendo `repository` opcional.
-Não confundas esse token com o Client Secret da OAuth App.
+O endpoint `POST /api/github/search-and-index` exige a ligação OAuth (o token fica na
+sessão); sem token devolve 401. Não confundas o *client secret* da OAuth App com
+chaves de API de IA.
 
 O indexador remove palavras vazias em português, inglês, espanhol e francês antes de guardar
 os termos no índice e antes de executar uma pesquisa.

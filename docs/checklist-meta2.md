@@ -30,7 +30,7 @@
 
 | Ponto | Estado | Evidência |
 |---|---|---|
-| Indexar URLs encontrados no GitHub | Implementado | `POST /api/github/index`, formulário web `/github/index`, `GitHubIndexServiceTest`, `WebApiControllerTest`, `WebPageControllerTest` |
+| Indexar URLs encontrados no GitHub | Implementado | `POST /api/github/search-and-index` (OAuth), `GithubIndexControllerTest` |
 | Resumir resultados com IA | Implementado | OpenAI em `POST /api/ai/summary`; testes simulados |
 
 ## Pontos obrigatórios
@@ -50,7 +50,7 @@
 | Verificação | Estado neste ambiente | Próximo passo |
 |---|---|---|
 | Chamada real ao fornecedor de IA | Não executada neste ambiente. | Configurar `AI_API_KEY` localmente e testar a integração; não partilhar a chave. |
-| Chamada autenticada ao GitHub | Não executada; `GITHUB_TOKEN` não está configurado. | Configurar o token no terminal do servidor Web e testar `/api/github/index`. |
+| Chamada autenticada ao GitHub | Não executada; a OAuth App não está configurada. | Preencher `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET` no `.env` e ligar a conta em `/integrations` para testar `POST /api/github/search-and-index`. |
 | Execução em duas máquinas | Procedimento documentado, mas não executado. | Seguir `docs/DEFESA.md` com os IPs reais e ambas as máquinas na mesma rede. |
 | Firewall/RMI entre máquinas | Não verificável sem o segundo computador e a rede da defesa. | Testar TCP 1099 e a comunicação RMI dinâmica, limitada aos IPs das duas máquinas. |
 | Relatório PDF final | Código-fonte do relatório atualizado; compilador LaTeX indisponível neste PC/WSL. | Instalar/usar MiKTeX, TeX Live ou Tectonic e compilar `report/main.tex`. |
