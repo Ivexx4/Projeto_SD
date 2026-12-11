@@ -49,7 +49,10 @@ import java.util.concurrent.ThreadLocalRandom;
  * falhanço (ou sucesso) para não bloquear a fila.</p>
  */
 public class Downloader implements Runnable {
-    private static final int TIMEOUT_MS = 10_000;
+    private static final String USER_AGENT =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
+    private static final int TIMEOUT_MS = 15_000;
     private static final int CITATION_CHARS = 600;
     private static final long IDLE_MS = 1000;
     private static final long RECONNECT_MS = 2000;
@@ -138,7 +141,13 @@ public class Downloader implements Runnable {
             for (int attempt = 0; attempt <= maxRetries; attempt++) {
                 attempts++;
                 try {
-                    Document doc = Jsoup.connect(url).timeout(TIMEOUT_MS).userAgent("GoogolBot/1.0").get();
+                    Document doc = Jsoup.connect(url)
+                            .timeout(TIMEOUT_MS)
+                            .userAgent(USER_AGENT)
+                            .followRedirects(true)
+                            .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                            .header("Accept-Language", "pt-PT,pt;q=0.9,en-US;q=0.8,en;q=0.7")
+                            .get();
 
                     String title = doc.title().isBlank() ? url : doc.title().trim();
                     String text = extractContentText(doc);
@@ -167,12 +176,12 @@ public class Downloader implements Runnable {
 
                 } catch (HttpStatusException e) {
                     int statusCode = e.getStatusCode();
-                    // 4xx (exceto 429) = permanente; 5xx e 429 = transitório
-                    if (statusCode >= 400 && statusCode < 500 && statusCode != 429) {
+                    // 4xx (exceto 429 e 403 que podem ser temporários/bloqueios de bot) = permanente; 5xx e estes códigos = transitório
+                    if (statusCode >= 400 && statusCode < 500 && statusCode != 429 && statusCode != 403) {
                         failureReason = "HTTP " + statusCode;
                         break; // Erro de cliente permanente - não tenta de novo
                     }
-                    // 5xx ou 429 = transitório, continua para retry
+                    // 5xx ou 429/403 = transitório, continua para retry
                     failureReason = "HTTP " + statusCode;
                     if (attempt < maxRetries) {
                         long delay = calculateBackoff(attempt);
@@ -195,8 +204,20 @@ public class Downloader implements Runnable {
                     }
                     break; // Última tentativa falhou
 
-                } catch (IOException | RuntimeException e) {
-                    // Outros erros (URL mal formado, etc.) - considerar permanente
+                } catch (IOException e) {
+                    // Outros erros de I/O de rede (SSL, reset, EOF, etc.) = transitório
+                    failureReason = e.getClass().getSimpleName() + ": " + e.getMessage();
+                    if (attempt < maxRetries) {
+                        long delay = calculateBackoff(attempt);
+                        System.err.printf("[Downloader] %s falhou (%s), tentativa %d/%d, espera %dms%n",
+                                url, failureReason, attempt + 1, maxRetries, delay);
+                        pause(delay);
+                        continue;
+                    }
+                    break; // Última tentativa falhou
+
+                } catch (RuntimeException e) {
+                    // Erros de código/lógica - considerar permanente
                     failureReason = e.getClass().getSimpleName() + ": " + e.getMessage();
                     break; // Não tenta de novo
                 }
