@@ -144,7 +144,13 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
         this.cacheMax = Math.max(1, GoogolConfig.getInt("cache.max.entries", 200));
         this.compactThreshold = Math.max(1, GoogolConfig.getInt("queue.compact.threshold", 200));
         this.inFlightTimeoutMs = Math.max(1_000, GoogolConfig.getLong("queue.inflight.timeout.ms", 120_000));
-        this.maxCrawlDepth = Math.max(0, GoogolConfig.getInt("crawler.max.depth", 2));
+        int configuredDepth = GoogolConfig.getInt("crawler.max.depth", -1);
+        if (configuredDepth < -1) {
+            System.err.println("Aviso: crawler.max.depth inválido (" + configuredDepth
+                    + "); usa-se 0 (apenas URLs submetidos).");
+            configuredDepth = 0;
+        }
+        this.maxCrawlDepth = configuredDepth;
 
         this.cache = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
             @Override protected boolean removeEldestEntry(Map.Entry<String, CacheEntry> e) {
@@ -457,8 +463,8 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
     public void enqueueChildren(String parentUrl, List<String> urls) throws RemoteException {
         if (parentUrl == null || urls == null || urls.isEmpty()) return;
         synchronized (queueLock) {
-            int parentDepth = crawlDepth.getOrDefault(parentUrl.trim(), maxCrawlDepth);
-            if (parentDepth >= maxCrawlDepth) return;
+            int parentDepth = crawlDepth.getOrDefault(parentUrl.trim(), defaultCrawlDepth());
+            if (maxCrawlDepth >= 0 && parentDepth >= maxCrawlDepth) return;
             int childDepth = parentDepth + 1;
             boolean added = false;
             for (String url : urls) {
@@ -605,7 +611,7 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
                                 urlQueue.add(line);
                             }
                             visited.add(line);
-                            crawlDepth.put(line, maxCrawlDepth);
+                            crawlDepth.put(line, defaultCrawlDepth());
                         }
                     }
                     System.out.println("Fila de URLs restaurada do disco com " + urlQueue.size() + " URLs pendentes (" + visited.size() + " visitados).");
@@ -631,7 +637,11 @@ public class GatewayServer extends UnicastRemoteObject implements GatewayService
                 // Legacy queue entries contain only the URL.
             }
         }
-        return new QueueFileEntry(clean, maxCrawlDepth);
+        return new QueueFileEntry(clean, defaultCrawlDepth());
+    }
+
+    private int defaultCrawlDepth() {
+        return maxCrawlDepth < 0 ? 0 : maxCrawlDepth;
     }
 
     /**
