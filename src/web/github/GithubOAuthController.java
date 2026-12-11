@@ -20,6 +20,8 @@ import java.util.Base64;
 public class GithubOAuthController {
     private static final String STATE_ATTRIBUTE = "github.oauth.state";
     private static final String TOKEN_ATTRIBUTE = "github.oauth.access-token";
+    private static final String RETURN_ATTRIBUTE = "github.oauth.return-to";
+    private static final String DEFAULT_RETURN = "/integrations";
     private final GithubApiClient githubApiClient;
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -28,11 +30,18 @@ public class GithubOAuthController {
     }
 
     @GetMapping("/oauth/github")
-    public void authorize(HttpSession session, HttpServletResponse response) throws IOException {
+    public void authorize(
+            @RequestParam(required = false) String returnTo,
+            HttpSession session,
+            HttpServletResponse response) throws IOException {
         byte[] randomState = new byte[32];
         secureRandom.nextBytes(randomState);
         String state = Base64.getUrlEncoder().withoutPadding().encodeToString(randomState);
         session.setAttribute(STATE_ATTRIBUTE, state);
+        String destination = internalDestination(returnTo);
+        if (destination != null) {
+            session.setAttribute(RETURN_ATTRIBUTE, destination);
+        }
         response.sendRedirect(githubApiClient.authorizationUri(state).toString());
     }
 
@@ -62,7 +71,10 @@ public class GithubOAuthController {
         String token = githubApiClient.exchangeCode(code);
         request.changeSessionId();
         session.setAttribute(TOKEN_ATTRIBUTE, token);
-        return "redirect:/integrations";
+        String destination = internalDestination(
+                (String) session.getAttribute(RETURN_ATTRIBUTE));
+        session.removeAttribute(RETURN_ATTRIBUTE);
+        return "redirect:" + (destination == null ? DEFAULT_RETURN : destination);
     }
 
     @ExceptionHandler(ResponseStatusException.class)
@@ -79,6 +91,20 @@ public class GithubOAuthController {
 
     static String accessToken(HttpSession session) {
         return (String) session.getAttribute(TOKEN_ATTRIBUTE);
+    }
+
+    /**
+     * Devolve o destino apenas se for um caminho interno, para impedir
+     * open redirects. Aceita "/path" mas rejeita "https://…" ou "//evil.com".
+     */
+    static String internalDestination(String candidate) {
+        if (candidate == null || !candidate.startsWith("/") || candidate.startsWith("//")) {
+            return null;
+        }
+        if (candidate.contains("://")) {
+            return null;
+        }
+        return candidate;
     }
 
     private static boolean constantTimeEquals(String expected, String actual) {

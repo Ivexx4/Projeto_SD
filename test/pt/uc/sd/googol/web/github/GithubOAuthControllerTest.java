@@ -30,12 +30,30 @@ class GithubOAuthControllerTest {
         MockHttpSession session = new MockHttpSession();
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        controller.authorize(session, response);
+        controller.authorize("/search?query=x", session, response);
 
         String state = (String) session.getAttribute("github.oauth.state");
         verify(githubApiClient).authorizationUri(state);
         assertEquals(43, state.length());
         assertEquals("https://github.com/login/oauth/authorize", response.getRedirectedUrl());
+        assertEquals("/search?query=x", session.getAttribute("github.oauth.return-to"));
+    }
+
+    @Test
+    void authorizeIgnoresExternalReturnDestinations() throws Exception {
+        GithubApiClient githubApiClient = mock(GithubApiClient.class);
+        when(githubApiClient.authorizationUri(anyString()))
+                .thenReturn(URI.create("https://github.com/login/oauth/authorize"));
+        GithubOAuthController controller = new GithubOAuthController(githubApiClient);
+        MockHttpSession session = new MockHttpSession();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        controller.authorize("https://evil.example/", session, response);
+        assertEquals(null, session.getAttribute("github.oauth.return-to"));
+
+        MockHttpServletResponse response2 = new MockHttpServletResponse();
+        controller.authorize("//evil.example/x", session, response2);
+        assertEquals(null, session.getAttribute("github.oauth.return-to"));
     }
 
     @Test
@@ -70,6 +88,23 @@ class GithubOAuthControllerTest {
         assertEquals("redirect:/integrations", view);
         assertEquals("access-token", GithubOAuthController.accessToken(session));
         assertNotEquals(originalSessionId, session.getId());
+    }
+
+    @Test
+    void callbackReturnsToSessionStoredInternalDestination() {
+        GithubApiClient githubApiClient = mock(GithubApiClient.class);
+        when(githubApiClient.exchangeCode("auth-code")).thenReturn("access-token");
+        GithubOAuthController controller = new GithubOAuthController(githubApiClient);
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute("github.oauth.state", "expected-state");
+        session.setAttribute("github.oauth.return-to", "/search?query=x");
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setSession(session);
+
+        String view = controller.callback("auth-code", "expected-state", null, session, request);
+
+        assertEquals("redirect:/search?query=x", view);
+        assertEquals(null, session.getAttribute("github.oauth.return-to"));
     }
 
     @Test

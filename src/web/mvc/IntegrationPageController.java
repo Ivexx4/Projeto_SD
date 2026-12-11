@@ -1,4 +1,4 @@
-package pt.uc.sd.googol.web;
+package pt.uc.sd.googol.web.mvc;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;

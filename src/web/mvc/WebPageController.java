@@ -9,7 +9,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import pt.uc.sd.googol.client.SearchPage;
 import pt.uc.sd.googol.web.gateway.GatewayClient;
 import pt.uc.sd.googol.web.websocket.StatsWebSocketHandler;
-import pt.uc.sd.googol.web.openai.GitHubIndexService;
 
 import java.rmi.RemoteException;
 
@@ -17,15 +16,12 @@ import java.rmi.RemoteException;
 public class WebPageController {
     private final GatewayClient gateway;
     private final StatsWebSocketHandler statsWebSocketHandler;
-    private final GitHubIndexService githubIndexService;
 
     public WebPageController(
             GatewayClient gateway,
-            StatsWebSocketHandler statsWebSocketHandler,
-            GitHubIndexService githubIndexService) {
+            StatsWebSocketHandler statsWebSocketHandler) {
         this.gateway = gateway;
         this.statsWebSocketHandler = statsWebSocketHandler;
-        this.githubIndexService = githubIndexService;
     }
 
     @GetMapping("/")
@@ -70,25 +66,6 @@ public class WebPageController {
         model.addAttribute("url", url.trim());
         model.addAttribute("links", gateway.getIncomingLinks(url.trim()));
         return "links";
-    }
-
-    @PostMapping("/github/index")
-    public String indexGitHubFiles(
-            @RequestParam String query,
-            @RequestParam(required = false) String repository,
-            RedirectAttributes redirectAttributes) throws RemoteException {
-        if (query == null || query.isBlank()) {
-            redirectAttributes.addFlashAttribute("error", "Indica os termos a procurar no GitHub.");
-            return "redirect:/";
-        }
-        GitHubIndexService.GitHubSearchResult result =
-                githubIndexService.indexMatchingFiles(query, repository);
-        redirectAttributes.addFlashAttribute(
-                "message",
-                result.indexedUrls().isEmpty()
-                        ? "Nenhum ficheiro foi encontrado para adicionar à fila."
-                        : result.indexedUrls().size() + " ficheiro(s) enviado(s) para a fila de indexação.");
-        return "redirect:/";
     }
 
     private static void validateSearch(String query, int page) {

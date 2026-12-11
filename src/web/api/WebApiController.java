@@ -12,7 +12,6 @@ import pt.uc.sd.googol.client.SearchPage;
 import pt.uc.sd.googol.gateway.SystemStats;
 import pt.uc.sd.googol.web.gateway.GatewayClient;
 import pt.uc.sd.googol.web.openai.OpenAiSummaryService;
-import pt.uc.sd.googol.web.openai.GitHubIndexService;
 
 import java.rmi.RemoteException;
 import java.util.List;
@@ -22,15 +21,12 @@ import java.util.List;
 public class WebApiController {
     private final GatewayClient gateway;
     private final OpenAiSummaryService openAiSummaryService;
-    private final GitHubIndexService githubIndexService;
 
     public WebApiController(
             GatewayClient gateway,
-            OpenAiSummaryService openAiSummaryService,
-            GitHubIndexService githubIndexService) {
+            OpenAiSummaryService openAiSummaryService) {
         this.gateway = gateway;
         this.openAiSummaryService = openAiSummaryService;
-        this.githubIndexService = githubIndexService;
     }
 
     @GetMapping("/search")
@@ -73,16 +69,6 @@ public class WebApiController {
         String query = request.query().trim();
         SearchPage results = gateway.search(query, request.page());
         return new OpenAiSummaryResponse(query, openAiSummaryService.summarize(query, results));
-    }
-
-    @PostMapping("/github/index")
-    public GitHubIndexResponse indexGitHubFiles(@RequestBody GitHubIndexRequest request) throws RemoteException {
-        if (request == null || request.query() == null || request.query().isBlank()) {
-            throw new IllegalArgumentException("Indica os termos da pesquisa no GitHub.");
-        }
-        GitHubIndexService.GitHubSearchResult result =
-                githubIndexService.indexMatchingFiles(request.query(), request.repository());
-        return new GitHubIndexResponse(result.query(), result.totalMatches(), result.indexedUrls());
     }
 
     private static void validateSearch(String query, int page) {

@@ -220,7 +220,7 @@ Endpoints JSON:
 | `POST` | `/api/github/search-and-index` | Pesquisar código autenticado via OAuth e enviar os ficheiros encontrados para indexação |
 | `GET` | `/integrations` | Abrir a página de integrações e estatísticas |
 
-O resumo manual usa o formato OpenAI-compatible Chat Completions (`POST /api/ai/summary`). Configure `AI_API_KEY`, `AI_MODEL` e `AI_API_BASE_URL` no ambiente do servidor. O URL base deve incluir a versão da API, normalmente `/v1`; por omissão usa `https://api.openai.com/v1`. Para trocar de fornecedor compatível, altera estes valores, sem mudanças no código. A chave nunca é enviada ao browser nem deve ser guardada no repositório. `OPENAI_API_KEY`, `OPENAI_MODEL` e `OPENAI_BASE_URL` também são aceites como alternativas.
+O resumo manual usa o formato OpenAI-compatible Chat Completions (`POST /api/ai/summary`). Configure `AI_API_KEY`, `AI_MODEL` e `AI_API_BASE_URL` no ambiente do servidor. O URL base deve incluir a versão da API, normalmente `/v1`; por omissão usa `https://api.openai.com/v1`. Para trocar de fornecedor, altera estes valores. A chave nunca é enviada ao browser nem deve ser guardada no repositório. O sistema é agnóstico quanto ao fornecedor de IA, desde que compatível com o formato OpenAI.
 
 ### Configurar GitHub OAuth no Windows
 

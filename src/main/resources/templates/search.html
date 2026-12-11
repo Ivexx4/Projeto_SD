@@ -55,7 +55,21 @@
         <p id="summary-status" class="notice" role="status" hidden></p>
         <div id="summary-output" class="summary-output" hidden></div>
     </section>
+
+    <section class="panel">
+        <h2>Indexar ficheiros do GitHub</h2>
+        <p class="muted">Pesquisa até 5 ficheiros de código no GitHub com a query atual e coloca os URLs na fila
+            de indexação do Googol.</p>
+        <button id="github-index-button" type="button"
+                th:attr="data-query=${query}">Pesquisar e indexar ficheiros do GitHub</button>
+        <p id="github-status" class="notice" role="status" hidden></p>
+        <a id="github-oauth-link" class="button secondary" href="/oauth/github" hidden>
+            Ligar conta GitHub (OAuth 2.0)
+        </a>
+        <div id="github-result" class="summary-output" hidden></div>
+    </section>
 </main>
 <script th:src="@{/summary.js}" defer></script>
+<script th:src="@{/github-index.js}" defer></script>
 </body>
 </html>
