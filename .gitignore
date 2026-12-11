@@ -44,6 +44,19 @@ report/*.out
 report/*.synctex.gz
 report/*.toc
 
+# Intermediários LaTeX a nível da raiz (preserva o .tex e o .pdf finais)
+/*.aux
+/*.fdb_latexmk
+/*.fls
+/*.log
+/*.out
+
+# Ficheiro de bloqueio do Office (não commitar)
+~$*
+
+# JARs obsoletos em lib/ (o jsoup é agora gerido pelo Maven)
+lib/
+
 # Data and Persistence
 data/
 urls_queue.dat
