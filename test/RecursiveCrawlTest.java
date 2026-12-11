@@ -47,9 +47,12 @@ class RecursiveCrawlTest extends GatewayTestSupport {
     private BarrelServer barrel;
     private Downloader downloader;
     private Thread downloaderThread;
+    private String previousCrawlDepth;
 
     @BeforeEach
     void startSiteAndCluster() throws Exception {
+        previousCrawlDepth = System.getProperty("crawler.max.depth");
+        System.setProperty("crawler.max.depth", "2");
         Map<String, String> pages = new LinkedHashMap<>();
         pages.put("/", page("Raiz", "inicio raiz", "/a", "/b", "/a#repetido", "mailto:teste@example.com"));
         pages.put("/a", page("Alfa", "pagina alfa", "/c", "/", "/b#topo"));
@@ -88,14 +91,22 @@ class RecursiveCrawlTest extends GatewayTestSupport {
 
     @AfterEach
     void stopSiteAndDownloader() throws Exception {
-        if (downloader != null) downloader.stop();
-        if (downloaderThread != null) {
-            downloaderThread.interrupt();
-            downloaderThread.join(3_000);
-        }
-        if (http != null) {
-            http.stop(0);
-            http = null;
+        try {
+            if (downloader != null) downloader.stop();
+            if (downloaderThread != null) {
+                downloaderThread.interrupt();
+                downloaderThread.join(3_000);
+            }
+            if (http != null) {
+                http.stop(0);
+                http = null;
+            }
+        } finally {
+            if (previousCrawlDepth == null) {
+                System.clearProperty("crawler.max.depth");
+            } else {
+                System.setProperty("crawler.max.depth", previousCrawlDepth);
+            }
         }
     }
 

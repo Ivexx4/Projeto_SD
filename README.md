@@ -22,7 +22,7 @@ O **Googol** é um motor de pesquisa totalmente distribuído, tolerante a faltas
 3. **Downloaders** (`pt.uc.sd.googol.downloader`):
    - Rastejadores concorrentes (*multi-threaded*) baseados em **jsoup** para extração de conteúdo e descoberta recursiva de hiperligações.
    - Utilizam um **Filtro de Bloom (Extra 2)** altamente eficiente para evitar visitas redundantes a URLs já processados.
-   - A profundidade máxima é configurável pela Gateway em `crawler.max.depth` (por omissão, `2`; URL inicial = nível `0`). O limite reduz a exploração, mas páginas com muitos links ainda podem gerar uma fila grande.
+   - A profundidade máxima é configurável pela Gateway em `crawler.max.depth` (por omissão, `-1`, sem limite; URL inicial = nível `0`). Valores positivos definem um limite e `0` indexa apenas os URLs submetidos.
 
 4. **Storage Barrels – Persistência (Obrigatório M1)**:
    - Os Barrels guardam o seu estado (índice invertido, metadados, grafos de ligações) num ficheiro `data/barrel_<id>.dat` ao arrancar, periodicamente e no encerramento.
@@ -187,7 +187,7 @@ O comportamento do sistema é totalmente configurável através de `googol.prope
 | `queue.file` | `urls_queue.dat` | Ficheiro de persistência da fila de URLs |
 | `queue.compact.threshold` | `200` | Limiar para compactação do log da fila |
 | `queue.inflight.timeout.ms` | `120000` | Timeout para reenvio de URLs em processamento |
-| `crawler.max.depth` | `2` | Profundidade máxima da exploração recursiva; `0` indexa apenas os URLs submetidos |
+| `crawler.max.depth` | `-1` | Profundidade máxima; `-1` sem limite, `0` apenas URLs submetidos, positivo define o limite |
 | `barrel.registration.token` | vazio | Token de segurança para registo remoto de Barrels |
 | `barrel.replicas` | `1,2` | IDs das réplicas ativas esperadas |
 | `downloader.threads` | `4` | Número de threads do downloader por omissão |
@@ -297,8 +297,9 @@ O indexador remove palavras vazias em português, inglês, espanhol e francês a
 os termos no índice e antes de executar uma pesquisa.
 
 A Gateway aplica `crawler.max.depth` às ligações descobertas pelos Downloaders. A profundidade
-é persistida com a fila, incluindo entradas restauradas após um reinício. O limite não restringe
-o domínio e não limita a quantidade de links encontrada dentro dos níveis permitidos.
+é persistida com a fila, incluindo entradas restauradas após um reinício. O valor `-1` desativa
+o limite de profundidade. Não há limite de domínio nem de quantidade de links; uma exploração
+sem limite pode gerar uma fila muito grande.
 
 ## 7. Testes Automatizados
 

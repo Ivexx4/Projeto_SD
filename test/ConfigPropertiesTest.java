@@ -60,7 +60,10 @@ class ConfigPropertiesTest {
         assertTrue(inteiro(props, "queue.compact.threshold") > 0, "O limiar de compactação é positivo");
         assertTrue(longo(props, "cache.ttl.ms") >= 0, "O TTL da cache não pode ser negativo");
         assertTrue(longo(props, "queue.inflight.timeout.ms") > 0, "O timeout dos pedidos é positivo");
-        assertTrue(inteiro(props, "crawler.max.depth") >= 0, "A profundidade máxima não pode ser negativa");
+        assertTrue(inteiro(props, "crawler.max.depth") >= -1,
+                "A profundidade máxima deve ser -1 (sem limite) ou não negativa");
+        assertEquals(-1, inteiro(props, "crawler.max.depth"),
+                "-1 configura exploração sem limite de profundidade");
         assertTrue(inteiro(props, "downloader.threads") >= 1, "Tem de haver pelo menos um Downloader");
         assertTrue(!props.getProperty("barrel.replicas").isBlank(),
                 "A lista de réplicas não pode estar vazia");

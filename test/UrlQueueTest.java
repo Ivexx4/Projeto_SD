@@ -116,26 +116,37 @@ class UrlQueueTest extends GatewayTestSupport {
         String levelTwo = "https://example.com/two";
         String levelThree = "https://example.com/three";
 
-        assertTrue(gateway.indexUrl(root));
-        assertEquals(root, gateway.take());
-        gateway.enqueueChildren(root, List.of(levelOne));
-        gateway.ack(root);
+        String previousDepth = System.getProperty("crawler.max.depth");
+        System.setProperty("crawler.max.depth", "2");
+        try {
+            restartGateway();
+            assertTrue(gateway.indexUrl(root));
+            assertEquals(root, gateway.take());
+            gateway.enqueueChildren(root, List.of(levelOne));
+            gateway.ack(root);
 
-        restartGateway();
+            restartGateway();
 
-        assertEquals(levelOne, gateway.take());
-        gateway.enqueueChildren(levelOne, List.of(levelTwo));
-        gateway.ack(levelOne);
-        assertEquals(levelTwo, gateway.take());
-        gateway.enqueueChildren(levelTwo, List.of(levelThree));
-        gateway.ack(levelTwo);
+            assertEquals(levelOne, gateway.take());
+            gateway.enqueueChildren(levelOne, List.of(levelTwo));
+            gateway.ack(levelOne);
+            assertEquals(levelTwo, gateway.take());
+            gateway.enqueueChildren(levelTwo, List.of(levelThree));
+            gateway.ack(levelTwo);
 
-        assertEquals(0, gateway.size(), "A página acima do limite não deve entrar na fila");
+            assertEquals(0, gateway.size(), "A página acima do limite não deve entrar na fila");
+        } finally {
+            if (previousDepth == null) {
+                System.clearProperty("crawler.max.depth");
+            } else {
+                System.setProperty("crawler.max.depth", previousDepth);
+            }
+        }
     }
 
     @Test
-    @DisplayName("Uma fila antiga é retomada no limite, sem expandir novamente o crawler")
-    void filaAntigaNaoRecomecaNoNivelZero() throws Exception {
+    @DisplayName("Uma fila antiga continua a exploração ilimitada após reiniciar")
+    void filaAntigaContinuaExploracaoIlimitada() throws Exception {
         closeGateway();
         java.nio.file.Files.writeString(
                 queueFile.toPath(),
@@ -146,7 +157,35 @@ class UrlQueueTest extends GatewayTestSupport {
         gateway.enqueueChildren(legacy, List.of("https://example.com/child"));
         gateway.ack(legacy);
 
-        assertEquals(0, gateway.size(), "URLs legados não devem iniciar uma nova expansão recursiva");
+        assertEquals(1, gateway.size(), "A entrada legada deve continuar a exploração sem limite");
+    }
+
+    @Test
+    @DisplayName("A profundidade -1 permite explorar mais de dez níveis")
+    void profundidadeNegativaPermiteExploracaoIlimitada() throws Exception {
+        String previousDepth = System.getProperty("crawler.max.depth");
+        System.setProperty("crawler.max.depth", "-1");
+        try {
+            restartGateway();
+            String parent = "https://example.com/level-0";
+            assertTrue(gateway.indexUrl(parent));
+
+            for (int depth = 1; depth <= 12; depth++) {
+                assertEquals(parent, gateway.take());
+                gateway.ack(parent);
+                String child = "https://example.com/level-" + depth;
+                gateway.enqueueChildren(parent, List.of(child));
+                parent = child;
+            }
+
+            assertEquals(parent, gateway.take(), "O URL no nível 12 deve ser aceite");
+        } finally {
+            if (previousDepth == null) {
+                System.clearProperty("crawler.max.depth");
+            } else {
+                System.setProperty("crawler.max.depth", previousDepth);
+            }
+        }
     }
 
     @Test

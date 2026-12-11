@@ -100,10 +100,10 @@ No menu do cliente, demonstrar:
 6. Escolher `0` para sair do cliente.
 
 O crawler segue iterativamente os links HTTP/HTTPS até à profundidade definida por
-`crawler.max.depth` em `googol.properties` na Gateway (por omissão, `2`; o URL
-submetido é nível `0`). Não há limite de domínio nem de quantidade de links em cada
-nível, pelo que uma página com muitos links ainda pode gerar uma fila grande. Usar um
-site controlado e parar os Downloaders com `Ctrl+C` quando a demonstração terminar.
+`crawler.max.depth` em `googol.properties` na Gateway (por omissão, `-1`, sem limite;
+o URL submetido é nível `0`). Não há limite de domínio nem de quantidade de links,
+pelo que uma exploração sem limite pode gerar uma fila muito grande. Usar um site
+controlado e parar os Downloaders com `Ctrl+C` quando a demonstração terminar.
 
 ## 3. Demonstração em duas máquinas
 
