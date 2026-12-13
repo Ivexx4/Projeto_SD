@@ -17,10 +17,10 @@ A interface permite interagir com o motor de pesquisa: submeter URLs para indexa
     \item \texttt{GET /api/links}: consulta de \emph{in-links};
     \item \texttt{GET /api/stats}: estado atual do sistema;
     \item \texttt{POST /api/ai/summary}: resumo de resultados por IA;
-    \item \texttt{POST /api/github/index}: pesquisa e indexação de código GitHub.
+    \item \texttt{POST /api/github/search-and-index}: pesquisa e indexação de código GitHub.
 \end{itemize}
 
-As chaves de serviços externos (\texttt{OPENAI\_API\_KEY}, \texttt{GITHUB\_TOKEN}) são injetadas via variáveis de ambiente, garantindo a segurança das credenciais. Os testes unitários utilizam servidores HTTP locais para simular estas APIs.
+As credenciais dos serviços externos (OpenAI: \texttt{AI\_API\_KEY}, \texttt{AI\_MODEL}, \texttt{AI\_API\_BASE\_URL}; GitHub OAuth~2.0: \texttt{GITHUB\_CLIENT\_ID}, \texttt{GITHUB\_CLIENT\_SECRET} e \texttt{GITHUB\_REDIRECT\_URI}) são injetadas via variáveis de ambiente, garantindo a segurança das credenciais. Os testes unitários utilizam servidores HTTP locais para simular estas APIs.
 
 \section{Atualizações em Tempo Real}
 
