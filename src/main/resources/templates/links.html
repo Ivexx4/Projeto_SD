@@ -2,18 +2,18 @@
 <html lang="pt" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ligações recebidas | Googol</title>
-    <link rel="stylesheet" th:href="@{/styles.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 <body>
 <main class="container">
-    <header class="page-header">
+    <header class="page-header navbar">
         <div>
             <p class="eyebrow">Googol Web</p>
             <h1>Ligações recebidas</h1>
         </div>
-        <a class="button secondary" th:href="@{/}">Início</a>
+        <a class="button secondary btn-secondary" th:href="@{/}">Início</a>
     </header>
     <section class="panel">
         <p class="result-url" th:text="${url}">URL consultado</p>

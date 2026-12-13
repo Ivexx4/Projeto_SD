@@ -2,24 +2,24 @@
 <html lang="pt" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title th:text="'Pesquisa: ' + ${query} + ' | Googol'">Pesquisa | Googol</title>
-    <link rel="stylesheet" th:href="@{/styles.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 <body>
 <main class="container">
-    <header class="page-header">
+    <header class="page-header navbar">
         <div>
             <p class="eyebrow">Googol Web</p>
             <h1>Resultados da pesquisa</h1>
         </div>
-        <a class="button secondary" th:href="@{/}">Início</a>
+        <a class="button secondary btn-secondary" th:href="@{/}">Início</a>
     </header>
 
     <form action="/search" method="get" class="inline-form search-form">
         <label class="sr-only" for="query">Termos de pesquisa</label>
         <input id="query" name="query" type="search" maxlength="200" th:value="${query}" required>
-        <button type="submit">Pesquisar</button>
+        <button class="btn-primary" type="submit">Pesquisar</button>
     </form>
 
     <section class="panel">
@@ -30,11 +30,11 @@
 
         <p th:if="${#lists.isEmpty(results.results)}" class="muted">Não foram encontradas páginas.</p>
 
-        <article class="result" th:each="result : ${results.results}">
+        <article class="result result-card" th:each="result : ${results.results}">
             <h3 th:text="${result.title}">Título da página</h3>
             <a class="result-url" th:href="${result.url}" th:text="${result.url}">https://exemplo.pt</a>
-            <p th:text="${result.citation}">Excerto da página</p>
-            <p class="muted" th:text="${result.incomingLinks} + ' ligação(ões) recebida(s)'">Ligações recebidas</p>
+            <p class="result-citation" th:text="${result.citation}">Excerto da página</p>
+            <p class="muted badge" th:text="${result.incomingLinks} + ' ligação(ões) recebida(s)'">Ligações recebidas</p>
             <a th:href="@{/links(url=${result.url})}">Ver páginas que apontam para este resultado</a>
         </article>
 
@@ -50,23 +50,23 @@
     <section class="panel" th:if="${!#lists.isEmpty(results.results)}">
         <h2>Resumo com IA</h2>
         <p class="muted">Os títulos e excertos desta página serão enviados ao fornecedor configurado para gerar o resumo.</p>
-        <button id="summary-button" type="button"
+        <button id="summary-button" class="btn-primary" type="button"
                 th:attr="data-query=${query},data-page=${results.page}">Resumir estes resultados</button>
         <p id="summary-status" class="notice" role="status" hidden></p>
-        <div id="summary-output" class="summary-output" hidden></div>
+        <div id="summary-output" class="summary-output ai-summary" hidden></div>
     </section>
 
     <section class="panel">
         <h2>Indexar ficheiros do GitHub</h2>
         <p class="muted">Pesquisa até 5 ficheiros de código no GitHub com a query atual e coloca os URLs na fila
             de indexação do Googol.</p>
-        <button id="github-index-button" type="button"
+        <button id="github-index-button" class="btn-github" type="button"
                 th:attr="data-query=${query}">Pesquisar e indexar ficheiros do GitHub</button>
         <p id="github-status" class="notice" role="status" hidden></p>
-        <a id="github-oauth-link" class="button secondary" href="/oauth/github" hidden>
+        <a id="github-oauth-link" class="button secondary btn-github" href="/oauth/github" hidden>
             Ligar conta GitHub (OAuth 2.0)
         </a>
-        <div id="github-result" class="summary-output" hidden></div>
+        <div id="github-result" class="summary-output ai-summary" hidden></div>
     </section>
 </main>
 <script th:src="@{/summary.js}" defer></script>

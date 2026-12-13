@@ -2,16 +2,16 @@
 <html lang="pt" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Serviço indisponível | Googol</title>
-    <link rel="stylesheet" th:href="@{/styles.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 <body>
 <main class="container">
     <section class="panel">
         <h1>Não foi possível concluir o pedido</h1>
-        <p class="notice error" th:text="${message}">Verifica a ligação à Gateway RMI.</p>
-        <a class="button secondary" th:href="@{/}">Voltar ao início</a>
+        <p class="notice error alert-error" th:text="${message}">Verifica a ligação à Gateway RMI.</p>
+        <a class="button secondary btn-secondary" th:href="@{/}">Voltar ao início</a>
     </section>
 </main>
 </body>

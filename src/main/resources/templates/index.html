@@ -2,13 +2,13 @@
 <html lang="pt" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Googol Web</title>
-    <link rel="stylesheet" th:href="@{/styles.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 <body>
 <main class="container">
-    <header class="page-header">
+    <header class="page-header navbar">
         <div>
             <p class="eyebrow">Motor de pesquisa distribuído</p>
             <h1>Googol</h1>
@@ -17,54 +17,62 @@
               th:text="${connected} ? 'Gateway ligada' : 'Gateway desligada'">Gateway</span>
     </header>
 
-    <p class="notice success" th:if="${message}" th:text="${message}"></p>
-    <p class="notice error" th:if="${error}" th:text="${error}"></p>
+    <p class="notice success alert-success" th:if="${message}" th:text="${message}"></p>
+    <p class="notice error alert-error" th:if="${error}" th:text="${error}"></p>
 
-    <section class="panel">
+    <section class="panel home-search">
         <h2>Pesquisar páginas</h2>
-        <form action="/search" method="get" class="inline-form">
+        <form action="/search" method="get" class="inline-form home-search-form">
             <label class="sr-only" for="query">Termos de pesquisa</label>
             <input id="query" name="query" type="search" maxlength="200"
                    placeholder="Ex.: sistemas distribuídos" required>
-            <button type="submit">Pesquisar</button>
+            <button class="btn-primary" type="submit">Pesquisar</button>
         </form>
     </section>
 
-    <section class="panel">
+    <div class="action-grid">
+    <section class="panel action-card index-card">
         <h2>Adicionar URL à fila de indexação</h2>
         <form action="/index" method="post" class="inline-form">
             <label class="sr-only" for="url">URL</label>
             <input id="url" name="url" type="url" placeholder="https://exemplo.pt/pagina" required>
-            <button type="submit">Indexar</button>
+            <button class="btn-primary" type="submit">Indexar</button>
         </form>
         <p class="muted">O URL será processado pelos Downloaders assim que possível.</p>
     </section>
 
-    <section class="panel">
+    <section class="panel action-card github-card">
         <h2>Pesquisar e indexar ficheiros no GitHub</h2>
         <p class="muted">Liga a tua conta GitHub por OAuth para pesquisar código e enviar ficheiros para indexação.</p>
-        <a class="button" th:href="@{/integrations}">Abrir integrações GitHub</a>
+        <a class="button btn-secondary" th:href="@{/integrations}">Abrir integrações GitHub</a>
     </section>
+    </div>
 
-    <section class="panel">
+    <section class="panel home-stats">
         <div class="section-heading">
             <h2>Estatísticas do sistema</h2>
             <span id="stats-connection" class="muted">A ligar ao canal em tempo real…</span>
         </div>
-        <h3>Pesquisas frequentes</h3>
-        <ol id="top-queries" class="stats-list">
-            <li class="muted">A aguardar estatísticas da Gateway.</li>
-        </ol>
-        <h3>Barrels ativos</h3>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                <tr><th>Barrel</th><th>Páginas</th><th>Tempo médio (décimas de segundo)</th></tr>
-                </thead>
-                <tbody id="barrel-stats">
-                <tr><td colspan="3" class="muted">A aguardar estatísticas da Gateway.</td></tr>
-                </tbody>
-            </table>
+        <div class="stats-grid">
+            <div class="stats-card">
+                <h3>Pesquisas frequentes</h3>
+                <ol id="top-queries" class="stats-list">
+                    <li class="muted">A aguardar estatísticas da Gateway.</li>
+                </ol>
+            </div>
+            <div class="stats-card">
+                <h3>Barrels ativos</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr><th>Barrel</th><th>Páginas</th><th>Tempo médio (décimas de segundo)</th></tr>
+                        </thead>
+                        <tbody id="barrel-stats">
+                        <tr><td colspan="3" class="muted">A aguardar estatísticas da Gateway.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     </section>
 </main>
