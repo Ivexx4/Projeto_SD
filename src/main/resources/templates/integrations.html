@@ -19,7 +19,27 @@
     <section class="panel">
         <h2>Estatísticas em tempo real</h2>
         <p id="connection" class="muted">A ligar ao canal de estatísticas…</p>
-        <pre id="stats" class="summary-output ai-summary">A aguardar estatísticas da Gateway.</pre>
+        <div class="stats-grid">
+            <div class="stats-card">
+                <h3>Pesquisas frequentes</h3>
+                <ol id="top-queries" class="stats-list">
+                    <li class="muted">A aguardar estatísticas da Gateway.</li>
+                </ol>
+            </div>
+            <div class="stats-card">
+                <h3>Barrels ativos</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr><th>Barrel</th><th>Páginas</th><th>Tempo médio (décimas de segundo)</th></tr>
+                        </thead>
+                        <tbody id="barrel-stats">
+                        <tr><td colspan="3" class="muted">A aguardar estatísticas da Gateway.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
     </section>
 
     <section class="panel">
@@ -30,7 +50,7 @@
             <input id="query" name="query" required>
             <button class="btn-github" type="submit">Pesquisar e pedir indexação (máx. 5)</button>
         </form>
-        <pre id="github-result" class="summary-output ai-summary" hidden></pre>
+        <div id="github-result" class="summary-output" hidden></div>
     </section>
 </main>
 <script th:src="@{/integrations.js}" defer></script>

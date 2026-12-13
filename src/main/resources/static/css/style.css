@@ -363,6 +363,27 @@ pre.ai-summary {
     font: 0.9rem/1.55 ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
+#github-result {
+    white-space: normal;
+}
+
+#github-result p {
+    margin: 0 0 0.75rem;
+}
+
+#github-result .stats-list {
+    margin-top: 0;
+}
+
+#github-result li {
+    display: grid;
+    gap: 0.35rem;
+}
+
+#github-result .result-url {
+    color: #1d4ed8;
+}
+
 .sr-only {
     position: absolute;
     width: 1px;
